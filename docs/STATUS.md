@@ -76,3 +76,6 @@ Operator receipt e18a3f8bd6d51ad7697a05102d9e4c7838894662: Gradle exit 0, 2m12s,
 
 ## V3 intelligence foundation candidate
 Read-only deframed Mode 01 PID decoder for RPM/speed/coolant/load/fuel/module voltage, two-byte DTC decode and freshness classification; seven JVM tests. No transport, ECU capability discovery or hardware collection. Room v6 adds append-only local trip events for plan/start/end, manual inspection guidance and explicit offline guidance review; two instrumentation tests, wrong-vehicle rejection and transactional archive/clear. Trip-specific inspection selection restricted to linked vehicle; unsaved planner checks remain vehicle-only until plan saved. Offline local guidance screen, not maps or cached POIs. 15 domain + 18 instrumentation authored; NOT RUN. Preserve 24/24 baseline. JDK governance retained. No CI/main merge or paid integration.
+
+## Intelligence candidate environment preflight correction — 2026-11-29
+Operator 22a142b: Java 25.0.4 and Gradle 9.7.0 launcher confirmed, daemon criteria Java 25 confirmed. Helper incorrectly required absolute path in --version output; stopped before compilation. Correct helper to accept criteria and verify real daemon JVM in help invocation. V5 schema preserved. No new test evidence; 24/24 baseline remains, 33 tests target. No CI/main merge.
