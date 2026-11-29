@@ -55,9 +55,10 @@ class LocalStoreTest {
                 old.version = 1
             } finally { old.close() }
             withDatabase(Room.databaseBuilder(context, LocalDatabase::class.java, name)
-                .addMigrations(LocalDatabase.MIGRATION_1_2).build()) { db ->
+                .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3).build()) { db ->
                 val dao = db.dao()
                 assertEquals("Existing car", dao.vehicles().first().single().name)
+                assertEquals("", dao.vehicles().first().single().registration)
                 assertEquals("CRITICAL", dao.inspections().first().single().finding)
                 assertEquals("Existing destination", dao.journey().first()?.destination)
                 dao.end(200)
@@ -73,6 +74,20 @@ class LocalStoreTest {
                 assertTrue(dao.inspections().first().isEmpty())
             }
         } finally { context.deleteDatabase(name) }
+        Unit
+    }
+
+    @Test fun vehiclePassportPersistsAndClears() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        withDatabase(Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java).build()) { db ->
+            val row = VehicleRow("v1", "Test car", "CAR", "PETROL", registration="TEST123", make="Test", model="Example", insuranceExpiry="2028-01-01")
+            db.dao().saveVehicle(row)
+            assertEquals(row, db.dao().vehicles().first().single())
+            db.dao().saveVehicle(row.copy(odometer="12000"))
+            assertEquals("12000", db.dao().vehicles().first().single().odometer)
+            db.dao().clearAll()
+            assertTrue(db.dao().vehicles().first().isEmpty())
+        }
         Unit
     }
 

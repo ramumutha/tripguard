@@ -47,10 +47,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class LocalSnapshot(val vehicles: List<Vehicle>, val history: List<InspectionPreview>, val journey: String?, val contacts: List<TrustedContactRow>, val completed: List<CompletedJourneyRow>)
+private data class LocalSnapshot(val vehicles: List<VehicleRow>, val history: List<InspectionPreview>, val journey: String?, val contacts: List<TrustedContactRow>, val completed: List<CompletedJourneyRow>)
 data class InspectionPreview(val vehicle: String, val finding: Finding, val completed: Int, val total: Int)
 class TripGuardViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = LocalDatabase.get(application).dao()
+    var vehicleRows by mutableStateOf(emptyList<VehicleRow>()); private set
     var vehicles by mutableStateOf(emptyList<Vehicle>()); private set
     var history by mutableStateOf(emptyList<InspectionPreview>()); private set
     var journey by mutableStateOf<String?>(null); private set
@@ -63,9 +64,9 @@ class TripGuardViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             try {
                 combine(dao.vehicles(), dao.inspections(), dao.journey(), dao.contacts(), dao.completedJourneys()) { v, h, j, contacts, completed ->
-                    LocalSnapshot(v.map { it.domain() }, h.map { InspectionPreview(it.vehicle, Finding.valueOf(it.finding), it.completed, it.total) }, j?.destination, contacts, completed)
+                    LocalSnapshot(v, h.map { InspectionPreview(it.vehicle, Finding.valueOf(it.finding), it.completed, it.total) }, j?.destination, contacts, completed)
                 }.collect { snapshot ->
-                    vehicles = snapshot.vehicles; history = snapshot.history; journey = snapshot.journey; contacts = snapshot.contacts; completedJourneys = snapshot.completed; ready = true
+                    vehicleRows = snapshot.vehicles; vehicles = snapshot.vehicles.map { it.domain() }; history = snapshot.history; journey = snapshot.journey; contacts = snapshot.contacts; completedJourneys = snapshot.completed; ready = true
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { ready = false; failure = "Local records unavailable. Restart the app to retry." }
@@ -82,8 +83,8 @@ class TripGuardViewModel(application: Application) : AndroidViewModel(applicatio
             finally { busy = false }
         }
     }
-    fun save(v: Vehicle, after: () -> Unit) = change(after) {
-        dao.saveVehicle(VehicleRow(v.id, v.name, v.kind.name, v.propulsion.name))
+    fun save(v: VehicleRow, after: () -> Unit) = change(after) {
+        dao.saveVehicle(v)
     }
     fun remove(id: String, after: () -> Unit) = change(after) { dao.deleteVehicle(id) }
     fun record(record: InspectionPreview, after: () -> Unit) = change(after) {
@@ -114,8 +115,8 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
     val navigate: (Page) -> Unit = { page = it }
     BackHandler(page != Page.HOME && page != Page.WELCOME) { page = if (!localPreview) Page.WELCOME else when (page) { Page.FEATURE -> Page.FEATURES; Page.FEATURES -> Page.SETTINGS; Page.ADD -> Page.GARAGE; Page.RC_CAPTURE -> Page.GARAGE; Page.VISUAL_CAPTURE -> Page.INSPECTION; Page.PREPARE, Page.REST_STOP -> Page.JOURNEY; Page.CONTACTS -> Page.RESCUE; else -> Page.HOME } }
     Scaffold(
-        topBar = { TopAppBar(title = { Text(if (page == Page.HOME || page == Page.WELCOME) "TripGuard" else page.title) },
-            actions = { if (page != Page.RESCUE) TextButton(onClick = { page = Page.RESCUE }) { Text("SOS") } }) },
+        topBar = { TopAppBar(title = { Text(if (page == Page.WELCOME) "" else if (page == Page.HOME) "TripGuard" else page.title) },
+            actions = { if (page != Page.RESCUE) TextButton(onClick = { page = Page.RESCUE }) { Text("SOS", color = MaterialTheme.colorScheme.error) } }) },
         bottomBar = {
             if (localPreview && page != Page.WELCOME) NavigationBar(containerColor = Color.White) {
                 listOf(Page.HOME, Page.GARAGE, Page.HISTORY, Page.JOURNEY, Page.SETTINGS).forEach { target ->
@@ -141,9 +142,9 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
                     Page.HOME -> Home(vm.vehicles.size, navigate)
                     Page.FEATURES -> FeatureCatalogue(openFeature)
                     Page.FEATURE -> FeaturePreview(feature, openFeature) { page = Page.FEATURES }
-                    Page.GARAGE -> Garage(vm.vehicles, { editingId = null; page = Page.ADD }, { page = Page.RC_CAPTURE },
+                    Page.GARAGE -> Garage(vm.vehicleRows, { editingId = null; page = Page.ADD }, { page = Page.RC_CAPTURE },
                         { editingId = it.id; page = Page.ADD }, { selectedId = it.id; page = Page.INSPECTION })
-                    Page.ADD -> VehicleForm(vm.vehicles.firstOrNull { it.id == editingId }, {
+                    Page.ADD -> VehicleForm(vm.vehicleRows.firstOrNull { it.id == editingId }, {
                         vm.save(it) { page = Page.GARAGE }
                     }, { vm.remove(it) { page = Page.GARAGE } }, { page = Page.GARAGE })
                     Page.INSPECTION -> Inspection(vm.vehicles, selectedId, {
@@ -207,7 +208,7 @@ private fun Home(count: Int, navigate: (Page) -> Unit) = Body {
     item { ActionCard("Emergency assistance", "Guidance available without an account.", "Open emergency assistance") { navigate(Page.RESCUE) } }
 }
 @Composable
-private fun Garage(vehicles: List<Vehicle>, add: () -> Unit, capture: () -> Unit, edit: (Vehicle) -> Unit, inspect: (Vehicle) -> Unit) = Body {
+private fun Garage(vehicles: List<VehicleRow>, add: () -> Unit, capture: () -> Unit, edit: (VehicleRow) -> Unit, inspect: (VehicleRow) -> Unit) = Body {
     item { Text("My garage", style = MaterialTheme.typography.headlineSmall); Text("Manage your owned or authorized vehicles.") }
     item { Button(onClick = capture, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Optional RC capture") } }
     item { OutlinedButton(onClick = add, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Add vehicle") } }
@@ -216,38 +217,15 @@ private fun Garage(vehicles: List<Vehicle>, add: () -> Unit, capture: () -> Unit
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(v.name, style = MaterialTheme.typography.titleLarge)
-                Text(v.kind.label + " • " + v.propulsion.name)
+                Text(v.domain().kind.label + " • " + v.propulsion)
+                if (v.registration.isNotBlank()) Text(v.registration, style = MaterialTheme.typography.titleMedium)
+                if (v.make.isNotBlank() || v.model.isNotBlank()) Text(listOf(v.make, v.model, v.variant).filter { it.isNotBlank() }.joinToString(" "))
+                if (v.insuranceExpiry.isNotBlank()) Text("Insurance expiry: " + v.insuranceExpiry)
                 OutlinedButton(onClick = { edit(v) }, modifier = Modifier.fillMaxWidth()) { Text("View / edit profile") }
                 Button(onClick = { inspect(v) }, modifier = Modifier.fillMaxWidth()) { Text("Inspect vehicle") }
             }
         }
     }
-}
-@Composable
-private fun VehicleForm(existing: Vehicle?, save: (Vehicle) -> Unit, remove: (String) -> Unit, cancel: () -> Unit) {
-    var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name ?: "") }
-    var kind by rememberSaveable(existing?.id) { mutableStateOf(existing?.kind ?: VehicleClass.CAR) }
-    var propulsion by rememberSaveable(existing?.id) { mutableStateOf(existing?.propulsion ?: Propulsion.PETROL) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    Body {
-        item { OutlinedTextField(name, { name = it }, label = { Text("Vehicle nickname") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
-        item { Text("Vehicle class", style = MaterialTheme.typography.titleMedium) }
-        items(VehicleClass.entries) { k -> Row(verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(selected = kind == k, onClick = { kind = k }); Text(k.label)
-        } }
-        item { Text("Propulsion", style = MaterialTheme.typography.titleMedium) }
-        items(Propulsion.entries) { p -> Row(verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(selected = propulsion == p, onClick = { propulsion = p }); Text(p.name)
-        } }
-        item { Button(onClick = { save(Vehicle(existing?.id ?: UUID.randomUUID().toString(), name.trim(), kind, propulsion)) },
-            enabled = name.isNotBlank() && name.length <= 80, modifier = Modifier.fillMaxWidth()) { Text("Save vehicle") } }
-        if (existing != null) item { OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) { Text("Delete vehicle") } }
-        item { TextButton(onClick = cancel) { Text("Cancel") } }
-    }
-    if (confirmDelete && existing != null) AlertDialog(onDismissRequest = { confirmDelete = false },
-        title = { Text("Delete this vehicle?") }, text = { Text("The profile is removed from this device. Historical inspection summaries remain until local data is cleared.") },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; remove(existing.id) }) { Text("Delete") } },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } })
 }
 @Composable
 private fun Inspection(vehicles: List<Vehicle>, initialId: String?, save: (InspectionPreview) -> Unit, add: () -> Unit, capture: () -> Unit) {

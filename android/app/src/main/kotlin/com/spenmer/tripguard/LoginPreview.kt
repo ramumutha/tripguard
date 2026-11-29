@@ -2,6 +2,12 @@ package com.spenmer.tripguard
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalContext
+import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,18 +27,31 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun LoginPreview(continueLocal: () -> Unit) {
+    val context = LocalContext.current
+    val debug = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     var mobile by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var method by rememberSaveable { mutableStateOf("mobile") }
     var notice by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(method != "mobile") { method = "mobile" }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Surface(color = MaterialTheme.colorScheme.primary, shape = MaterialTheme.shapes.large, modifier = Modifier.size(56.dp).align(Alignment.CenterHorizontally)) {
-                Box(contentAlignment = Alignment.Center) { Text("TG", color = Color.White, style = MaterialTheme.typography.titleLarge) }
+                Box(contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.size(42.dp)) {
+                        val u = size.width / 48f
+                        val shield = Path().apply { moveTo(24*u,2*u); lineTo(43*u,10*u); lineTo(43*u,24*u); quadraticBezierTo(43*u,36*u,24*u,46*u); quadraticBezierTo(5*u,36*u,5*u,24*u); lineTo(5*u,10*u); close() }
+                        drawPath(shield, Color.White, style = Stroke(2.5f*u))
+                        drawLine(Color.White, Offset(15*u,33*u), Offset(21*u,13*u), 2.5f*u)
+                        drawLine(Color.White, Offset(33*u,33*u), Offset(27*u,13*u), 2.5f*u)
+                        for (y in listOf(15f,23f,31f)) drawLine(Color.White, Offset(24*u,y*u), Offset(24*u,(y+3)*u), 2f*u)
+                    }
+                }
             }
-            Text("Welcome to TripGuard", style = MaterialTheme.typography.headlineSmall)
+            Text("TripGuard", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.align(Alignment.CenterHorizontally))
+            Text("Drive with confidence.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.CenterHorizontally))
+            Text("Welcome", style = MaterialTheme.typography.headlineSmall)
             Text("Sign in or create your account.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (method == "email") {
                 OutlinedTextField(email, { email = it.take(254) }, label = { Text("Email address") }, singleLine = true,
@@ -40,25 +59,66 @@ internal fun LoginPreview(continueLocal: () -> Unit) {
                 Button(onClick = { notice = "Email verification" }, enabled = android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Continue with email") }
                 TextButton(onClick = { method = "mobile" }) { Text("Use mobile number") }
             } else {
-                OutlinedTextField(mobile, { mobile = it.filter { c -> c in '0'..'9' }.take(10) }, label = { Text("Mobile number") }, prefix = { Text("+91 ") }, singleLine = true,
+                OutlinedTextField(mobile, { mobile = it.filter { c -> c in '0'..'9' }.take(10) }, label = { Text("Mobile number") }, leadingIcon = { Text("+91", modifier = Modifier.padding(start = 12.dp, end = 8.dp)) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth())
                 Button(onClick = { notice = "Mobile OTP" }, enabled = mobile.length == 10, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Continue with OTP") }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 HorizontalDivider(Modifier.weight(1f)); Text("or continue with", style = MaterialTheme.typography.labelMedium); HorizontalDivider(Modifier.weight(1f))
             }
-            OutlinedButton(onClick = { notice = "Google sign-in" }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Continue with Google") }
-            OutlinedButton(onClick = { notice = "LinkedIn sign-in" }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Continue with LinkedIn") }
-            if (method == "mobile") TextButton(onClick = { method = "email" }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Continue with email") }
-            HorizontalDivider()
-            Text("Development preview • Sign-in services are not connected. Use synthetic details only. Local preview is not authentication.", style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(onClick = { mobile = ""; email = ""; continueLocal() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Continue locally") }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                SocialTile("Google", { notice = "Google sign-in" })
+                SocialTile("LinkedIn", { notice = "LinkedIn sign-in" })
+                SocialTile("Facebook", { notice = "Facebook sign-in" })
+                SocialTile("Email", { method = "email" })
+            }
+            if (debug) {
+                HorizontalDivider()
+                Text("Development preview · Authentication not connected. Use synthetic details only.", style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = { mobile = ""; email = ""; continueLocal() }, modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)) { Text("Continue locally") }
+            } else {
+                Text("Sign-in services are not configured.", style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
     notice?.let { title ->
         AlertDialog(onDismissRequest = { notice = null }, title = { Text(title) },
             text = { Text("This provider is not configured in the development build. No verification request was sent and no account was created.") },
             confirmButton = { TextButton(onClick = { notice = null }) { Text("OK") } })
+    }
+}
+
+@Composable
+private fun SocialTile(provider: String, action: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        OutlinedButton(onClick = action, modifier = Modifier.size(52.dp).semantics { contentDescription = "Sign in with $provider" },
+            shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(0.dp)) {
+            when(provider) {
+                "Google" -> Canvas(Modifier.size(25.dp)) {
+                    val w = size.width; val stroke = w * .19f
+                    val inset = stroke / 2
+                    val arcSize = Size(w-stroke,w-stroke)
+                    drawArc(Color(0xFF4285F4), 315f, 90f, false, Offset(inset,inset), arcSize, style=Stroke(stroke))
+                    drawArc(Color(0xFF34A853), 45f, 90f, false, Offset(inset,inset), arcSize, style=Stroke(stroke))
+                    drawArc(Color(0xFFFBBC05), 135f, 60f, false, Offset(inset,inset), arcSize, style=Stroke(stroke))
+                    drawArc(Color(0xFFEA4335), 195f, 105f, false, Offset(inset,inset), arcSize, style=Stroke(stroke))
+                    drawLine(Color(0xFF4285F4), Offset(w*.52f,w*.5f), Offset(w*.94f,w*.5f), stroke)
+                }
+                "LinkedIn" -> Surface(color=Color(0xFF0A66C2), shape=RoundedCornerShape(3.dp), modifier=Modifier.size(26.dp)) {
+                    Box(contentAlignment=Alignment.Center) { Text("in", color=Color.White, style=MaterialTheme.typography.titleMedium) }
+                }
+                "Facebook" -> Surface(color=Color(0xFF1877F2), shape=RoundedCornerShape(13.dp), modifier=Modifier.size(26.dp)) {
+                    Box(contentAlignment=Alignment.Center) { Text("f", color=Color.White, style=MaterialTheme.typography.titleLarge) }
+                }
+                else -> Canvas(Modifier.size(25.dp)) {
+                    val w=size.width; val ink=Color(0xFF2563EB)
+                    drawRect(ink, Offset(w*.08f,w*.22f), Size(w*.84f,w*.58f), style=Stroke(w*.07f))
+                    drawLine(ink, Offset(w*.08f,w*.22f), Offset(w*.5f,w*.55f), w*.07f)
+                    drawLine(ink, Offset(w*.5f,w*.55f), Offset(w*.92f,w*.22f), w*.07f)
+                }
+            }
+        }
+        Text(provider, style=MaterialTheme.typography.labelSmall)
     }
 }
 

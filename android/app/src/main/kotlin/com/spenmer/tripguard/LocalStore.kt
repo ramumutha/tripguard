@@ -8,7 +8,17 @@ import com.spenmer.tripguard.domain.*
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "vehicles")
-data class VehicleRow(@PrimaryKey val id: String, val name: String, val kind: String, val propulsion: String) {
+data class VehicleRow(@PrimaryKey val id: String, val name: String, val kind: String, val propulsion: String,
+    @ColumnInfo(defaultValue = "''") val registration: String = "",
+    @ColumnInfo(defaultValue = "''") val make: String = "",
+    @ColumnInfo(defaultValue = "''") val model: String = "",
+    @ColumnInfo(defaultValue = "''") val variant: String = "",
+    @ColumnInfo(defaultValue = "''") val year: String = "",
+    @ColumnInfo(defaultValue = "''") val odometer: String = "",
+    @ColumnInfo(defaultValue = "''") val insuranceExpiry: String = "",
+    @ColumnInfo(defaultValue = "''") val pucExpiry: String = "",
+    @ColumnInfo(defaultValue = "''") val fitnessExpiry: String = "",
+    @ColumnInfo(defaultValue = "''") val serviceNotes: String = "") {
     fun domain() = Vehicle(id, name, VehicleClass.valueOf(kind), Propulsion.valueOf(propulsion))
 }
 @Entity(tableName = "inspections")
@@ -58,7 +68,7 @@ abstract class LocalDao {
     }
 }
 
-@Database(entities = [VehicleRow::class, InspectionRow::class, JourneyRow::class, TrustedContactRow::class, CompletedJourneyRow::class], version = 2, exportSchema = true)
+@Database(entities = [VehicleRow::class, InspectionRow::class, JourneyRow::class, TrustedContactRow::class, CompletedJourneyRow::class], version = 3, exportSchema = true)
 abstract class LocalDatabase : RoomDatabase() {
     abstract fun dao(): LocalDao
     companion object {
@@ -68,10 +78,24 @@ abstract class LocalDatabase : RoomDatabase() {
                 db.execSQL("CREATE TABLE IF NOT EXISTS `completed_journeys` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `destination` TEXT NOT NULL, `startedAt` INTEGER NOT NULL, `endedAt` INTEGER NOT NULL)")
             }
         }
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE vehicles ADD COLUMN `registration` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE vehicles ADD COLUMN `make` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE vehicles ADD COLUMN `model` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE vehicles ADD COLUMN `variant` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE vehicles ADD COLUMN `year` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE vehicles ADD COLUMN `odometer` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE vehicles ADD COLUMN `insuranceExpiry` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE vehicles ADD COLUMN `pucExpiry` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE vehicles ADD COLUMN `fitnessExpiry` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE vehicles ADD COLUMN `serviceNotes` TEXT NOT NULL DEFAULT ''")
+            }
+        }
         @Volatile private var instance: LocalDatabase? = null
         fun get(context: Context): LocalDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, LocalDatabase::class.java,
-                "tripguard-local.db").addMigrations(MIGRATION_1_2).build().also { instance = it }
+                "tripguard-local.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
         }
     }
 }

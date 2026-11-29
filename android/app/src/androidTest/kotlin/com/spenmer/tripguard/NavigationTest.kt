@@ -6,18 +6,21 @@ import org.junit.Test
 class NavigationTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
     private fun enterLocalMode() {
-        rule.waitUntil(15000) { rule.onAllNodesWithText("Welcome to TripGuard").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(15000) { rule.onAllNodesWithText("Welcome").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Continue locally").performScrollTo().performClick()
     }
     private fun scrollTo(text: String) {
         rule.onNode(hasScrollAction()).performScrollToNode(hasText(text))
     }
     @Test fun identityPreviewDoesNotAuthenticate() {
-        rule.onNodeWithText("Continue with Google").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Sign in with Google").performScrollTo().performClick()
         rule.onNodeWithText("Google sign-in").assertExists()
         rule.onNodeWithText("OK").performClick()
-        rule.onNodeWithText("Continue with LinkedIn").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Sign in with LinkedIn").performScrollTo().performClick()
         rule.onNodeWithText("LinkedIn sign-in").assertExists()
+        rule.onNodeWithText("OK").performClick()
+        rule.onNodeWithContentDescription("Sign in with Facebook").performScrollTo().performClick()
+        rule.onNodeWithText("Facebook sign-in").assertExists()
         rule.onNodeWithText("OK").performClick()
         rule.onNodeWithText("Continue with OTP").assertIsNotEnabled()
         rule.onNodeWithText("Mobile number").performTextInput("9876543210")
@@ -59,6 +62,8 @@ class NavigationTest {
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Continue manually"))
         rule.onNodeWithText("Continue manually").performClick()
         rule.onNodeWithText("Vehicle nickname").assertExists()
+        scrollTo("Insurance expiry (YYYY-MM-DD)")
+        rule.onNodeWithText("Insurance expiry (YYYY-MM-DD)").assertExists()
     }
     @Test fun guardianPreviewDoesNotClaimActiveMonitoring() {
         enterLocalMode()

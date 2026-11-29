@@ -17,6 +17,11 @@ import androidx.compose.ui.unit.dp
 fun CapturePreview(registration: Boolean, back: () -> Unit) {
     var photo by remember { mutableStateOf<Bitmap?>(null) }
     var status by remember { mutableStateOf("No image captured.") }
+    var selectedDocument by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        selectedDocument = uri != null
+        status = if (uri != null) "Document selected. OCR unavailable; enter confirmed details manually." else "Document selection cancelled."
+    }
     var reference by rememberSaveable { mutableStateOf("") }
     val capture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
         photo = bitmap
@@ -32,7 +37,9 @@ fun CapturePreview(registration: Boolean, back: () -> Unit) {
             catch (_: android.content.ActivityNotFoundException) { status = "Camera unavailable. Continue manually." }
             catch (_: SecurityException) { status = "Camera access unavailable. Continue manually." }
         }, modifier = Modifier.fillMaxWidth()) { Text("Open camera") } }
+        if (registration) item { OutlinedButton(onClick = { try { picker.launch("image/*") } catch (_: android.content.ActivityNotFoundException) { status = "Document picker unavailable." } }, modifier = Modifier.fillMaxWidth()) { Text("Select RC image") } }
         item { Text(status) }
+        if (selectedDocument) item { TextButton(onClick = { selectedDocument = false; status = "Document selection discarded." }) { Text("Discard selected document") } }
         photo?.let { bitmap ->
             item { Image(bitmap.asImageBitmap(), contentDescription = "Captured preview", modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp)) }
             item { OutlinedButton(onClick = { photo = null; status = "Preview discarded." }, modifier = Modifier.fillMaxWidth()) { Text("Discard preview") } }
