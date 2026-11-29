@@ -79,3 +79,6 @@ Read-only deframed Mode 01 PID decoder for RPM/speed/coolant/load/fuel/module vo
 
 ## Intelligence candidate environment preflight correction — 2026-11-29
 Operator 22a142b: Java 25.0.4 and Gradle 9.7.0 launcher confirmed, daemon criteria Java 25 confirmed. Helper incorrectly required absolute path in --version output; stopped before compilation. Correct helper to accept criteria and verify real daemon JVM in help invocation. V5 schema preserved. No new test evidence; 24/24 baseline remains, 33 tests target. No CI/main merge.
+
+## Environment parser correction
+Operator receipt 59f2f7e: helper parser failure before any Gradle invocation. Root cause: replacement string interpreted regex end-anchor dollar sequences as JavaScript replacement tokens and injected old trailing script. Replace full helper, no regex replacement, no here-string. No new regression; 24/24 prior baseline; 33 target remains. Local parser and runtime qualification pending.
