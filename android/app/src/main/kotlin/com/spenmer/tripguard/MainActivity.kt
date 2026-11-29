@@ -100,9 +100,9 @@ class TripGuardViewModel(application: Application) : AndroidViewModel(applicatio
     fun removeContact(id: String, after: () -> Unit) = change(after) { dao.deleteContact(id) }
     fun clearPreview(after: () -> Unit) = change(after) { dao.clearAll() }
 }
-enum class Page(val title: String) { FEATURES("Feature catalogue"), FEATURE("Feature preview"), RC_CAPTURE("RC capture"), VISUAL_CAPTURE("Visual capture"), CONTACTS("Trusted contacts"), PREPARE("Journey preparedness"), REST_STOP("Rest-stop check"), WELCOME("Welcome"), CAPABILITIES("Vehicle capabilities"), PRIVACY("Privacy and local data"), HOME("Home"), GARAGE("Garage"), ADD("Vehicle profile"),
+enum class Page(val title: String) { FEATURES("Feature catalogue"), FEATURE("Feature preview"), RC_CAPTURE("RC capture"), VISUAL_CAPTURE("Visual capture"), CONTACTS("Trusted contacts"), PREPARE("Journey preparedness"), REST_STOP("Rest-stop check"), WELCOME("Welcome"), CAPABILITIES("Vehicle capabilities"), PRIVACY("Privacy and local data"), HOME("Home"), GARAGE("Vehicles"), ADD("Vehicle profile"),
     INSPECTION("Safety inspection"), HISTORY("Inspection history"), JOURNEY("Journey"),
-    RESCUE("Emergency assistance"), SETTINGS("Settings") }
+    RESCUE("Emergency assistance"), SETTINGS("Profile"), EXPLORE("Explore"), PERSONAL("Personal details"), PREFERENCES("App settings") }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -112,57 +112,61 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var feature by rememberSaveable { mutableStateOf(Feature.GUARDIAN) }
     var localPreview by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val prefs = remember { ConsumerPreferences(context) }
+    var profile by remember { mutableStateOf(prefs.read()) }
+    val updateProfile: (ConsumerProfile) -> Unit = { prefs.write(it); profile = it }
+    val defaultVehicle = vm.vehicleRows.firstOrNull { it.id == profile.defaultVehicleId }
     val openFeature: (Feature) -> Unit = { feature = it; page = Page.FEATURE }
     val navigate: (Page) -> Unit = { page = it }
-    BackHandler(page != Page.HOME && page != Page.WELCOME) { page = if (!localPreview) Page.WELCOME else when (page) { Page.FEATURE -> Page.FEATURES; Page.FEATURES -> Page.SETTINGS; Page.ADD -> Page.GARAGE; Page.RC_CAPTURE -> Page.GARAGE; Page.VISUAL_CAPTURE -> Page.INSPECTION; Page.PREPARE, Page.REST_STOP -> Page.JOURNEY; Page.CONTACTS -> Page.RESCUE; else -> Page.HOME } }
+    BackHandler(page != Page.HOME && page != Page.WELCOME) { page = if (!localPreview) Page.WELCOME else when (page) { Page.FEATURE -> Page.FEATURES; Page.FEATURES -> Page.SETTINGS; Page.PERSONAL, Page.PREFERENCES -> Page.SETTINGS; Page.HISTORY, Page.INSPECTION -> Page.GARAGE; Page.ADD -> Page.GARAGE; Page.RC_CAPTURE -> Page.GARAGE; Page.VISUAL_CAPTURE -> Page.INSPECTION; Page.PREPARE, Page.REST_STOP -> Page.JOURNEY; Page.CONTACTS -> Page.RESCUE; else -> Page.HOME } }
     Scaffold(
         topBar = { TopAppBar(title = { Text(if (page == Page.WELCOME) "" else if (page == Page.HOME) "TripGuard" else page.title) },
             actions = { if (page != Page.RESCUE) TextButton(onClick = { page = Page.RESCUE }) { Text("SOS", color = MaterialTheme.colorScheme.error) } }) },
         bottomBar = {
             if (localPreview && page != Page.WELCOME) NavigationBar(containerColor = Color.White) {
-                listOf(Page.HOME, Page.GARAGE, Page.HISTORY, Page.JOURNEY, Page.SETTINGS).forEach { target ->
+                listOf(Page.HOME, Page.GARAGE, Page.JOURNEY, Page.EXPLORE, Page.SETTINGS).forEach { target ->
                     NavigationBarItem(selected = page == target, onClick = { page = target },
                         icon = { TripNavIcon(target) },
-                        label = { Text(when(target) { Page.HISTORY -> "Health"; Page.JOURNEY -> "Trips"; Page.SETTINGS -> "More"; else -> target.title }) },
+                        label = { Text(when(target) { Page.JOURNEY -> "Trips"; else -> target.title }) },
                         colors = NavigationBarItemDefaults.colors(indicatorColor = Color(0xFFDBEAFE)))
                 }
             }
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if (localPreview && page != Page.WELCOME) Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
-                Text("LOCAL PREVIEW • No live monitoring", Modifier.fillMaxWidth().padding(12.dp),
-                    style = MaterialTheme.typography.labelMedium)
-            }
+            if (localPreview && page != Page.WELCOME) Text("Local preview · No live monitoring", Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             vm.failure?.let { message -> Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) { Text(message, Modifier.weight(1f)); TextButton(onClick = vm::dismissFailure) { Text("Dismiss") } } }
             Box(Modifier.weight(1f)) {
                 if (page != Page.RESCUE && page != Page.WELCOME && !vm.ready) {
                     Column(Modifier.padding(16.dp)) { Text("Local storage is loading or unavailable."); if (vm.failure != null) Text("Restart the app to retry.") }
                 } else when(page) {
-                    Page.HOME -> Home(vm.vehicles.size, navigate)
+                    Page.HOME -> ConsumerHome(profile, defaultVehicle, vm.journey, vm.completedJourneys, navigate, { selectedId = defaultVehicle?.id; page = Page.INSPECTION })
                     Page.FEATURES -> FeatureCatalogue(openFeature)
                     Page.FEATURE -> FeaturePreview(feature, openFeature) { page = Page.FEATURES }
-                    Page.GARAGE -> Garage(vm.vehicleRows, { editingId = null; page = Page.ADD }, { page = Page.RC_CAPTURE },
-                        { editingId = it.id; page = Page.ADD }, { selectedId = it.id; page = Page.INSPECTION })
+                    Page.GARAGE -> ConsumerVehicles(vm.vehicleRows, defaultVehicle?.id, { updateProfile(profile.copy(defaultVehicleId = it)) }, { editingId = null; page = Page.ADD }, { page = Page.RC_CAPTURE }, { editingId = it.id; page = Page.ADD }, { selectedId = it.id; page = Page.INSPECTION }, { selectedId = it.id; page = Page.HISTORY })
                     Page.ADD -> VehicleForm(vm.vehicleRows.firstOrNull { it.id == editingId }, {
                         vm.save(it) { page = Page.GARAGE }
                     }, { vm.remove(it) { page = Page.GARAGE } }, { page = Page.GARAGE })
                     Page.INSPECTION -> Inspection(vm.vehicles, selectedId, {
                         vm.record(it) { page = Page.HISTORY }
                     }, { editingId = null; page = Page.ADD }, { page = Page.VISUAL_CAPTURE })
-                    Page.HISTORY -> History(vm.history, { page = Page.INSPECTION })
+                    Page.HISTORY -> History(vm.history.filter { selectedId == null || it.vehicle == vm.vehicles.firstOrNull { v -> v.id == selectedId }?.name }, { page = Page.INSPECTION })
                     Page.RC_CAPTURE -> CapturePreview(true) { editingId = null; page = Page.ADD }
                     Page.VISUAL_CAPTURE -> CapturePreview(false) { page = Page.INSPECTION }
-                    Page.JOURNEY -> JourneyPlanner(vm.vehicleRows, vm.journey, vm.completedJourneys, vm.busy, vm::startJourney, vm::endJourney, { editingId = null; page = Page.ADD }, { selectedId = it; page = Page.INSPECTION })
+                    Page.JOURNEY -> JourneyPlanner(vm.vehicleRows, defaultVehicle?.id, vm.journey, vm.completedJourneys, vm.busy, vm::startJourney, vm::endJourney, { editingId = null; page = Page.ADD }, { selectedId = it; page = Page.INSPECTION })
                     Page.PREPARE -> JourneyPreparation { page = Page.JOURNEY }
                     Page.REST_STOP -> RestStop { selectedId = null; page = Page.INSPECTION }
                     Page.CONTACTS -> TrustedContacts(vm.contacts, vm.busy, vm::saveContact, vm::removeContact)
                     Page.RESCUE -> Rescue(if (localPreview) ({ page = Page.CONTACTS }) else null)
-                    Page.SETTINGS -> Settings({ page = Page.PRIVACY }, { page = Page.CAPABILITIES }, { page = Page.CONTACTS }, { page = Page.FEATURES }, { localPreview = false; selectedId = null; editingId = null; page = Page.WELCOME })
+                    Page.SETTINGS -> ConsumerProfileScreen(profile, navigate, { localPreview = false; selectedId = null; editingId = null; page = Page.WELCOME })
+                    Page.PERSONAL -> PersonalDetails(profile) { updateProfile(it); page = Page.SETTINGS }
+                    Page.PREFERENCES -> ConsumerSettings(profile, vm.vehicleRows, updateProfile)
+                    Page.EXPLORE -> ConsumerExplore { page = Page.FEATURES }
                     Page.WELCOME -> LoginPreview { localPreview = true; page = Page.HOME }
                     Page.CAPABILITIES -> Capabilities()
-                    Page.PRIVACY -> Privacy { vm.clearPreview { selectedId = null; editingId = null; page = Page.HOME } }
+                    Page.PRIVACY -> Privacy { vm.clearPreview { prefs.clear(); profile = ConsumerProfile(); selectedId = null; editingId = null; page = Page.HOME } }
                 }
             }
         }
@@ -182,49 +186,6 @@ private fun ActionCard(title: String, detail: String, button: String, action: ()
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(detail, style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = action, modifier = Modifier.heightIn(min = 48.dp)) { Text(button + "") }
-        }
-    }
-}
-@Composable
-private fun Home(count: Int, navigate: (Page) -> Unit) = Body {
-    item {
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142B49))) {
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Ready for your next drive?", color = Color.White, style = MaterialTheme.typography.headlineSmall)
-                Text("Prepare, check and travel with confidence.", color = Color(0xFFDBEAFE))
-                Button(onClick = { navigate(Page.JOURNEY) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Plan journey") }
-            }
-        }
-    }
-    item { Text("Your vehicles", style = MaterialTheme.typography.titleLarge) }
-    item { ActionCard("My garage", "$count vehicles stored on this device", "Manage vehicles") { navigate(Page.GARAGE) } }
-    item { Text("Quick actions", style = MaterialTheme.typography.titleLarge) }
-    item {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { navigate(Page.INSPECTION) }, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) { Text("Start safety check") }
-            OutlinedButton(onClick = { navigate(Page.HISTORY) }, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) { Text("View history") }
-        }
-    }
-    item { Text("Stationary visual checks only. No live monitoring or certified roadworthiness.", style = MaterialTheme.typography.bodySmall) }
-    item { ActionCard("Emergency assistance", "Guidance available without an account.", "Open emergency assistance") { navigate(Page.RESCUE) } }
-}
-@Composable
-private fun Garage(vehicles: List<VehicleRow>, add: () -> Unit, capture: () -> Unit, edit: (VehicleRow) -> Unit, inspect: (VehicleRow) -> Unit) = Body {
-    item { Text("My garage", style = MaterialTheme.typography.headlineSmall); Text("Manage your owned or authorized vehicles.") }
-    item { Button(onClick = capture, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Optional RC capture") } }
-    item { OutlinedButton(onClick = add, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Add vehicle") } }
-    if (vehicles.isEmpty()) item { Text("No vehicles yet. Add a motorcycle, car or commercial vehicle.") }
-    items(vehicles, key = { it.id }) { v ->
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(v.name, style = MaterialTheme.typography.titleLarge)
-                Text(v.domain().kind.label + " • " + v.propulsion)
-                if (v.registration.isNotBlank()) Text(v.registration, style = MaterialTheme.typography.titleMedium)
-                if (v.make.isNotBlank() || v.model.isNotBlank()) Text(listOf(v.make, v.model, v.variant).filter { it.isNotBlank() }.joinToString(" "))
-                if (v.insuranceExpiry.isNotBlank()) Text("Insurance expiry: " + v.insuranceExpiry)
-                OutlinedButton(onClick = { edit(v) }, modifier = Modifier.fillMaxWidth()) { Text("View / edit profile") }
-                Button(onClick = { inspect(v) }, modifier = Modifier.fillMaxWidth()) { Text("Inspect vehicle") }
-            }
         }
     }
 }

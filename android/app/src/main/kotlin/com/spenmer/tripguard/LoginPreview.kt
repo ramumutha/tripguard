@@ -134,6 +134,8 @@ internal fun TripNavIcon(page: Page) {
             Page.GARAGE -> { rect(3f,9f,18f,10f); line(5f,9f,8f,4f); line(8f,4f,16f,4f); line(16f,4f,19f,9f); line(6f,19f,6f,22f); line(18f,19f,18f,22f) }
             Page.HISTORY -> { line(2f,12f,7f,12f); line(7f,12f,10f,5f); line(10f,5f,14f,19f); line(14f,19f,17f,12f); line(17f,12f,22f,12f) }
             Page.JOURNEY -> { line(3f,20f,20f,4f); line(20f,4f,20f,14f); line(20f,4f,10f,4f) }
+            Page.EXPLORE -> { drawCircle(ink,9f*u,Offset(12*u,12*u),style=Stroke(1.8f*u)); line(8f,16f,15f,8f); line(15f,8f,13f,14f); line(13f,14f,8f,16f) }
+            Page.SETTINGS -> { drawCircle(ink,4f*u,Offset(12*u,7*u),style=Stroke(1.8f*u)); drawArc(ink,180f,180f,false,Offset(4*u,13*u),Size(16*u,14*u),style=Stroke(1.8f*u)) }
             else -> { for (x in listOf(5f,12f,19f)) drawCircle(ink, 1.5f*u, Offset(x*u,12f*u)) }
         }
     }

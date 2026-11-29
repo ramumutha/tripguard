@@ -11,20 +11,21 @@ import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 
 @Composable
-internal fun JourneyPlanner(vehicles: List<VehicleRow>, active: JourneyRow?, completed: List<CompletedJourneyRow>, busy: Boolean,
+internal fun JourneyPlanner(vehicles: List<VehicleRow>, defaultVehicleId: String?, active: JourneyRow?, completed: List<CompletedJourneyRow>, busy: Boolean,
     start: (JourneyRow) -> Unit, end: () -> Unit, addVehicle: () -> Unit, inspect: (String?) -> Unit) {
     var origin by rememberSaveable { mutableStateOf("") }
     var destination by rememberSaveable { mutableStateOf("") }
     var stops by rememberSaveable { mutableStateOf("") }
-    var vehicleId by rememberSaveable { mutableStateOf("") }
+    var vehicleId by rememberSaveable { mutableStateOf(defaultVehicleId.orEmpty()) }
     var departure by rememberSaveable { mutableStateOf("") }
     var terrain by rememberSaveable { mutableStateOf("City / highway") }
     var distance by rememberSaveable { mutableStateOf("") }
     var preference by rememberSaveable { mutableStateOf("No preference") }
+    var advanced by rememberSaveable { mutableStateOf(false) }
     var review by rememberSaveable { mutableStateOf(false) }
     var confirmEnd by rememberSaveable { mutableStateOf(false) }
     val vehicle = vehicles.firstOrNull { it.id == vehicleId }
-    val valid = vehicle != null && origin.isNotBlank() && destination.isNotBlank() &&
+    val valid = origin.isNotBlank() && destination.isNotBlank() &&
         !origin.trim().equals(destination.trim(), ignoreCase=true) &&
         (departure.isBlank() || runCatching { !LocalDate.parse(departure).isBefore(LocalDate.now()) }.getOrDefault(false)) &&
         (distance.isBlank() || distance.toIntOrNull()?.let { it > 0 } == true)
@@ -37,13 +38,17 @@ internal fun JourneyPlanner(vehicles: List<VehicleRow>, active: JourneyRow?, com
             }
             item { TripField("Origin", origin, { origin=it; review=false }) }
             item { TripField("Destination", destination, { destination=it; review=false }) }
+            item { RouteSchematic(origin, destination) }
+            item { TextButton(onClick={advanced=!advanced}) { Text(if(advanced) "Hide trip options" else "Stops, departure and route options") } }
+            if(advanced) {
             item { TripField("Intermediate stops (optional)", stops, { stops=it; review=false }, 500) }
             item { TripField("Departure date (YYYY-MM-DD, optional)", departure, { departure=it; review=false }, 10) }
             item { TripField("Estimated distance in km (optional)", distance, { distance=it; review=false }, 8) }
             item { Text("Terrain"); TripChoice(terrain, listOf("City / highway","Hills / ghats","Mixed").map { it to it }) { terrain=it; review=false } }
             item { Text("Route preference"); TripChoice(preference,listOf("No preference","Prefer highways","Avoid tolls").map { it to it }) { preference=it; review=false } }
+            }
             item { Text("Manual plan only. No route calculation, map, facility availability, weather or live tracking is connected.", style=MaterialTheme.typography.bodySmall) }
-            item { Button(onClick={review=true}, enabled=valid && !busy, modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text("Review journey") } }
+            item { Button(onClick={review=true}, enabled=valid && vehicle != null && !busy, modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text("Review journey") } }
         } else {
             item { Text("Journey recorded", style=MaterialTheme.typography.headlineSmall); Text("Local record only • No live tracking") }
             item { OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {

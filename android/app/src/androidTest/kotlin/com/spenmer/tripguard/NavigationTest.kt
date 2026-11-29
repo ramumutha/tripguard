@@ -37,7 +37,7 @@ class NavigationTest {
     }
     @Test fun privacyClearRequiresConfirmation() {
         enterLocalMode()
-        rule.onNodeWithText("More").performClick()
+        rule.onNodeWithText("Profile").performClick()
         scrollTo("Manage local data")
         rule.onNodeWithText("Manage local data").performClick()
         rule.onNodeWithText("Clear all local data").performClick()
@@ -47,7 +47,7 @@ class NavigationTest {
     }
     @Test fun capabilitiesDiscloseMissingMonitoring() {
         enterLocalMode()
-        rule.onNodeWithText("More").performClick()
+        rule.onNodeWithText("Profile").performClick()
         scrollTo("View capabilities")
         rule.onNodeWithText("View capabilities").performClick()
         scrollTo("Not available")
@@ -55,7 +55,7 @@ class NavigationTest {
     }
     @Test fun rcCaptureAllowsManualFallbackWithoutCamera() {
         enterLocalMode()
-        rule.onNodeWithText("Garage").performClick()
+        rule.onNodeWithText("Vehicles").performClick()
         rule.onNodeWithText("Optional RC capture").performClick()
         rule.onNodeWithText("Open camera").assertExists()
         rule.onNodeWithText("No image captured.").assertExists()
@@ -67,7 +67,8 @@ class NavigationTest {
     }
     @Test fun guardianPreviewDoesNotClaimActiveMonitoring() {
         enterLocalMode()
-        rule.onNodeWithText("More").performClick()
+        rule.onNodeWithText("Profile").performClick()
+        scrollTo("Explore future features")
         rule.onNodeWithText("Explore future features").performClick()
         rule.onNodeWithText("Explore Guardian").performClick()
         rule.onNodeWithText("FUTURE FEATURE • INTERACTIVE PREVIEW").assertExists()
@@ -80,7 +81,8 @@ class NavigationTest {
     }
     @Test fun devicePreviewDisclosesUnverifiedCompatibility() {
         enterLocalMode()
-        rule.onNodeWithText("More").performClick()
+        rule.onNodeWithText("Profile").performClick()
+        scrollTo("Explore future features")
         rule.onNodeWithText("Explore future features").performClick()
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Explore Connected devices"))
         rule.onNodeWithText("Explore Connected devices").performClick()
@@ -97,6 +99,13 @@ class NavigationTest {
         rule.onNodeWithText("Origin").assertExists()
         scrollTo("Review journey")
         rule.onNodeWithText("Review journey").assertIsNotEnabled()
+    }
+    @Test fun profileAndPreferencesAreAccessible() {
+        enterLocalMode()
+        rule.onNodeWithText("Profile").performClick()
+        scrollTo("Application settings")
+        rule.onNodeWithText("Application settings").performClick()
+        rule.onNodeWithText("Default trip vehicle").assertExists()
     }
     @Test fun garageAllowsAddingVehicle() {
         enterLocalMode()
