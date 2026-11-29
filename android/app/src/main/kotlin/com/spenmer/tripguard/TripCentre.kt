@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 
 @Composable
-internal fun TripCentre(plans:List<PlannedTripRow>,active:JourneyRow?,completed:List<CompletedJourneyRow>,vehicles:List<VehicleRow>,busy:Boolean,newTrip:()->Unit,begin:(PlannedTripRow)->Unit,delete:(String)->Unit,end:()->Unit,inspect:(String?,String,String)->Unit,evidence:(String)->Unit,sos:()->Unit,offline:(String)->Unit,obd:(String)->Unit) {
+internal fun TripCentre(plans:List<PlannedTripRow>,active:JourneyRow?,completed:List<CompletedJourneyRow>,vehicles:List<VehicleRow>,busy:Boolean,newTrip:()->Unit,begin:(PlannedTripRow)->Unit,delete:(String)->Unit,end:()->Unit,inspect:(String?,String,String)->Unit,evidence:(String)->Unit,sos:()->Unit,offline:(String)->Unit,obd:(String)->Unit,route:(String)->Unit) {
     var filter by rememberSaveable{mutableStateOf("All")}
     var pendingStart by remember{mutableStateOf<PlannedTripRow?>(null)}
     var pendingDelete by remember{mutableStateOf<PlannedTripRow?>(null)}
@@ -26,7 +26,7 @@ internal fun TripCentre(plans:List<PlannedTripRow>,active:JourneyRow?,completed:
                 Text(active.destination,style=MaterialTheme.typography.headlineSmall);Text(active.origin+" → "+active.destination);Text(active.vehicleName)
                 Text("Vehicle diagnostics · Stationary snapshot",color=MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick={obd(active.tripId)},enabled=active.tripId.isNotBlank()){Text("Read OBD at rest stop")}
-                Text("Navigation and route facilities unavailable in this build.")
+                Button(onClick={route(active.tripId)},enabled=active.tripId.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("Route and stops")}
                 TextButton(onClick={inspect(active.vehicleId.takeIf{it.isNotBlank()},active.tripId,"DURING")}){Text("Rest-stop vehicle check")}
                 TextButton(onClick={evidence(active.tripId)}){Text("Trip evidence")}
                 TextButton(onClick=sos){Text("Roadside assistance")}
@@ -39,6 +39,7 @@ internal fun TripCentre(plans:List<PlannedTripRow>,active:JourneyRow?,completed:
             if(plans.isEmpty())item{Text("No trips planned yet.")}
             items(plans,key={it.id}){plan->TripPanel{
                 Text(plan.destination,style=MaterialTheme.typography.titleLarge);Text(plan.origin+" → "+plan.destination);Text(plan.vehicleName+" · "+plan.departure.ifBlank{"Date not set"})
+                Button(onClick={route(plan.id)},modifier=Modifier.fillMaxWidth()){Text("Review route and stops")}
                 Text("Preparation",style=MaterialTheme.typography.titleMedium)
                 Text("Check vehicle, documents, route precautions, rest stops, fuel or charging and emergency contacts.")
                 Text("Vehicle / passenger travel insurance: review coverage independently. No booking or quote connected.")

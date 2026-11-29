@@ -110,6 +110,7 @@ class TripGuardViewModel(application: Application) : AndroidViewModel(applicatio
         val rows=snapshot.readings.map{TelemetryRow(tripId=tripId,vehicleId=vehicleId,phase=phase,metric=it.metric.name,value=it.value,unit=it.metric.unit,recordedAt=it.recordedAt,source="OBD_SPP_UNVERIFIED")}
         dao.recordDiagnosticSnapshot(rows,tripId,vehicleId,phase,snapshot.dtc,snapshot.dtcAt)
     }
+    fun recordRouteAction(id:String,kind:String,detail:String,after:()->Unit) = change(after){dao.recordRouteAction(id,kind,detail,System.currentTimeMillis())}
     fun reviewOffline(id:String) = change { dao.recordOfflineReview(id,System.currentTimeMillis()) }
     fun endJourney() = change { dao.end(System.currentTimeMillis()) }
     fun saveContact(row: TrustedContactRow, after: () -> Unit) = change(after) { dao.saveContact(row) }
@@ -118,7 +119,7 @@ class TripGuardViewModel(application: Application) : AndroidViewModel(applicatio
 }
 enum class Page(val title: String) { FEATURES("Feature catalogue"), FEATURE("Feature preview"), RC_CAPTURE("RC capture"), VISUAL_CAPTURE("Visual capture"), CONTACTS("Trusted contacts"), PREPARE("Journey preparedness"), REST_STOP("Rest-stop check"), WELCOME("Welcome"), CAPABILITIES("Vehicle capabilities"), PRIVACY("Privacy and local data"), HOME("Home"), GARAGE("Vehicles"), ADD("Vehicle profile"),
     INSPECTION("Safety inspection"), HISTORY("Inspection history"), JOURNEY("Journey"),
-    RESCUE("Emergency assistance"), SETTINGS("Profile"), EXPLORE("Explore"), PERSONAL("Personal details"), PREFERENCES("App settings"), PLAN("Plan a trip"), SUBSCRIPTION("Subscription"), SHOP("Travel essentials"), EVIDENCE("Trip evidence"), OFFLINE("Offline safety"), OBD("Vehicle diagnostics") }
+    RESCUE("Emergency assistance"), SETTINGS("Profile"), EXPLORE("Explore"), PERSONAL("Personal details"), PREFERENCES("App settings"), PLAN("Plan a trip"), SUBSCRIPTION("Subscription"), SHOP("Travel essentials"), EVIDENCE("Trip evidence"), OFFLINE("Offline safety"), OBD("Vehicle diagnostics"), ROUTE("Route and stops") }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -141,7 +142,7 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
     val defaultVehicle = vm.vehicleRows.firstOrNull { it.id == profile.defaultVehicleId }
     val openFeature: (Feature) -> Unit = { feature = it; page = Page.FEATURE }
     val navigate: (Page) -> Unit = { page = it }
-    BackHandler(page != Page.HOME && page != Page.WELCOME) { page = if (!localPreview) Page.WELCOME else when (page) { Page.FEATURE -> Page.FEATURES; Page.FEATURES -> Page.SETTINGS; Page.PERSONAL, Page.PREFERENCES, Page.SUBSCRIPTION -> Page.SETTINGS; Page.PLAN, Page.EVIDENCE, Page.OFFLINE, Page.OBD -> Page.JOURNEY; Page.SHOP -> Page.EXPLORE; Page.HISTORY -> Page.GARAGE; Page.INSPECTION -> if (inspectionPhase == "VEHICLE") Page.GARAGE else Page.JOURNEY; Page.ADD -> returnTo; Page.RC_CAPTURE -> returnTo; Page.VISUAL_CAPTURE -> Page.INSPECTION; Page.PREPARE, Page.REST_STOP -> Page.JOURNEY; Page.CONTACTS -> Page.RESCUE; else -> Page.HOME } }
+    BackHandler(page != Page.HOME && page != Page.WELCOME) { page = if (!localPreview) Page.WELCOME else when (page) { Page.FEATURE -> Page.FEATURES; Page.FEATURES -> Page.SETTINGS; Page.PERSONAL, Page.PREFERENCES, Page.SUBSCRIPTION -> Page.SETTINGS; Page.PLAN, Page.EVIDENCE, Page.OFFLINE, Page.OBD, Page.ROUTE -> Page.JOURNEY; Page.SHOP -> Page.EXPLORE; Page.HISTORY -> Page.GARAGE; Page.INSPECTION -> if (inspectionPhase == "VEHICLE") Page.GARAGE else Page.JOURNEY; Page.ADD -> returnTo; Page.RC_CAPTURE -> returnTo; Page.VISUAL_CAPTURE -> Page.INSPECTION; Page.PREPARE, Page.REST_STOP -> Page.JOURNEY; Page.CONTACTS -> Page.RESCUE; else -> Page.HOME } }
     Scaffold(
         topBar = { TopAppBar(title = { Text(if (page == Page.WELCOME) "" else if (page == Page.HOME) "TripGuard" else page.title) },
             actions = { if (page != Page.RESCUE) Button(onClick = { page = Page.RESCUE }, colors = ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error), shape=RoundedCornerShape(8.dp)) { Text("SOS") } }) },
@@ -179,10 +180,16 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
                     Page.RC_CAPTURE -> CapturePreview(true) { editingId = null; page = Page.ADD }
                     Page.VISUAL_CAPTURE -> CapturePreview(false) { page = Page.INSPECTION }
                     Page.JOURNEY -> TripCentre(vm.plans, vm.journey, vm.completedJourneys, vm.vehicleRows, vm.busy, { planId=UUID.randomUUID().toString(); page=Page.PLAN }, vm::beginPlan, vm::deletePlan, vm::endJourney,
-                        { id, trip, phase -> selectedId=id; inspectionTrip=trip; inspectionPhase=phase; page=Page.INSPECTION }, { evidenceTrip=it; page=Page.EVIDENCE }, { page=Page.RESCUE }, { evidenceTrip=it; page=Page.OFFLINE }, { evidenceTrip=it; page=Page.OBD })
+                        { id, trip, phase -> selectedId=id; inspectionTrip=trip; inspectionPhase=phase; page=Page.INSPECTION }, { evidenceTrip=it; page=Page.EVIDENCE }, { page=Page.RESCUE }, { evidenceTrip=it; page=Page.OFFLINE }, { evidenceTrip=it; page=Page.OBD }, { evidenceTrip=it; page=Page.ROUTE })
                     Page.PLAN -> plannerState.SaveableStateProvider(planId) { JourneyPlanner(vm.vehicleRows, defaultVehicle?.id, null, emptyList(), vm.busy, vm::startJourney, vm::endJourney, { returnTo=Page.PLAN; editingId=null; page=Page.ADD }, { selectedId=it; inspectionTrip=""; inspectionPhase="VEHICLE"; page=Page.INSPECTION }, planId, { vm.savePlan(it) { page=Page.JOURNEY } }) }
                     Page.EVIDENCE -> { val events by remember(evidenceTrip){vm.tripEvents(evidenceTrip)}.collectAsState(initial=emptyList()); val samples by remember(evidenceTrip){vm.telemetry(evidenceTrip)}.collectAsState(initial=emptyList()); TripEvidence(evidenceTrip, vm.history, events, samples) }
                     Page.OBD -> { val plan=vm.plans.firstOrNull{it.id==evidenceTrip}; val active=vm.journey?.takeIf{it.tripId==evidenceTrip}; if(plan==null && active==null) Text("Trip unavailable") else ObdSnapshotScreen(evidenceTrip,plan?.vehicleId ?: active!!.vehicleId,if(plan!=null)"BEFORE" else "DURING",plan?.vehicleName ?: active!!.vehicleName,vm.busy){vm.saveDiagnosticSnapshot(evidenceTrip,plan?.vehicleId ?: active!!.vehicleId,if(plan!=null)"BEFORE" else "DURING",it){page=Page.EVIDENCE}} }
+                    Page.ROUTE -> {
+                        val plan=vm.plans.firstOrNull{it.id==evidenceTrip}
+                        val active=vm.journey?.takeIf{it.tripId==evidenceTrip}
+                        if(plan==null&&active==null) Text("Trip unavailable")
+                        else key(evidenceTrip) { RouteExperience(plan?.origin ?: active!!.origin,plan?.destination ?: active!!.destination,plan?.stops ?: active!!.stops,plan?.routePreference ?: active!!.routePreference,plan?.distanceKm ?: active!!.distanceKm,profile.advanceKm,vm.busy){kind,detail,after->vm.recordRouteAction(evidenceTrip,kind,detail,after)} }
+                    }
                     Page.OFFLINE -> OfflineSafety(evidenceTrip, vm.busy, {vm.reviewOffline(evidenceTrip)}, {page=Page.RESCUE})
                     Page.SUBSCRIPTION -> SubscriptionPreview()
                     Page.SHOP -> AccessoryPreview()

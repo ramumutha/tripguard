@@ -42,13 +42,13 @@ internal fun JourneyPlanner(vehicles: List<VehicleRow>, defaultVehicleId: String
             item { RouteSchematic(origin, destination) }
             item { TextButton(onClick={advanced=!advanced}) { Text(if(advanced) "Hide trip options" else "Stops, departure and route options") } }
             if(advanced) {
-            item { TripField("Intermediate stops (optional)", stops, { stops=it; review=false }, 500) }
+            item { TripField("Stops separated by | (optional)", stops, { stops=it; review=false }, 500) }
             item { TripField("Departure date (YYYY-MM-DD, optional)", departure, { departure=it; review=false }, 10) }
             item { TripField("Estimated distance in km (optional)", distance, { distance=it; review=false }, 8) }
             item { Text("Terrain"); TripChoice(terrain, listOf("City / highway","Hills / ghats","Mixed").map { it to it }) { terrain=it; review=false } }
             item { Text("Route preference"); TripChoice(preference,listOf("No preference","Prefer highways","Avoid tolls").map { it to it }) { preference=it; review=false } }
             }
-            item { Text("Manual plan only. No route calculation, map, facility availability, weather or live tracking is connected.", style=MaterialTheme.typography.bodySmall) }
+            item { Text("Manual plan. After saving, review the route in an external map app. No in-app route calculation, weather or live tracking.", style=MaterialTheme.typography.bodySmall) }
             item { Button(onClick={review=true}, enabled=valid && vehicle != null && !busy, modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text("Review journey") } }
         } else {
             item { Text("Journey recorded", style=MaterialTheme.typography.headlineSmall); Text("Local record only • No live tracking") }

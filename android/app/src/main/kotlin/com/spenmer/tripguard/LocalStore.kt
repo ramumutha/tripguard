@@ -79,6 +79,15 @@ abstract class LocalDao {
     @Insert protected abstract suspend fun appendEvent(event:TripEventRow)
     @Query("SELECT * FROM planned_trips WHERE id = :id") protected abstract suspend fun planById(id:String):PlannedTripRow?
     @Query("DELETE FROM trip_events") protected abstract suspend fun clearEvents()
+    @Transaction open suspend fun recordRouteAction(tripId:String,kind:String,detail:String,now:Long) {
+        val plan=planById(tripId)
+        val active=activeJourney()?.takeIf{it.tripId==tripId}
+        val vehicle=plan?.vehicleId ?: active?.vehicleId ?: error("Trip unavailable")
+        check(tripId.isNotBlank() && vehicle.isNotBlank() && now>0)
+        check(kind in setOf("MAP_HANDOFF_REQUESTED","FACILITY_SEARCH_REQUESTED","MANUAL_ADVANCE_REVIEW"))
+        check(detail.isNotBlank() && detail.length<=500)
+        appendEvent(TripEventRow(tripId=tripId,vehicleId=vehicle,phase=if(plan!=null)"BEFORE" else "DURING",kind=kind,source="USER",recordedAt=now,detail=detail))
+    }
     @Query("SELECT * FROM telemetry_samples WHERE tripId=:tripId ORDER BY recordedAt DESC,id DESC") abstract fun telemetry(tripId:String):Flow<List<TelemetryRow>>
     @Insert protected abstract suspend fun insertTelemetry(rows:List<TelemetryRow>)
     @Query("DELETE FROM telemetry_samples") protected abstract suspend fun clearTelemetry()

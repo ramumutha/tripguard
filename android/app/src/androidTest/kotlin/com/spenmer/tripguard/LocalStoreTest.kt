@@ -78,6 +78,35 @@ class LocalStoreTest {
         Unit
     }
 
+    @Test fun routeActionsRetainPhaseAndArchive() = runBlocking {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        withDatabase(Room.inMemoryDatabaseBuilder(context,LocalDatabase::class.java).build()){db->
+            val dao=db.dao()
+            val plan=PlannedTripRow("route-trip","Origin","Destination","v1","Test car","","","Mixed","","No preference")
+            dao.savePlanWithEvidence(plan,10)
+            dao.recordRouteAction(plan.id,"MAP_HANDOFF_REQUESTED","Requested directions",20)
+            dao.beginPlan(plan,30)
+            dao.recordRouteAction(plan.id,"FACILITY_SEARCH_REQUESTED","Requested area search",40)
+            dao.end(50)
+            val events=dao.tripEvents(plan.id).first()
+            assertEquals("BEFORE",events.single{it.kind=="MAP_HANDOFF_REQUESTED"}.phase)
+            assertEquals("DURING",events.single{it.kind=="FACILITY_SEARCH_REQUESTED"}.phase)
+            assertTrue(runCatching{dao.recordRouteAction(plan.id,"MAP_HANDOFF_REQUESTED","After end",60)}.isFailure)
+        }
+        Unit
+    }
+    @Test fun routeActionRejectsInventedEvents() = runBlocking {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        withDatabase(Room.inMemoryDatabaseBuilder(context,LocalDatabase::class.java).build()){db->
+            val dao=db.dao()
+            val plan=PlannedTripRow("route-trip","Origin","Destination","v1","Test car","","","Mixed","","No preference")
+            dao.savePlanWithEvidence(plan,10)
+            assertTrue(runCatching{dao.recordRouteAction(plan.id,"ARRIVAL_VERIFIED","Invented",20)}.isFailure)
+            assertTrue(runCatching{dao.recordRouteAction("missing","MAP_HANDOFF_REQUESTED","Requested",20)}.isFailure)
+            assertEquals(1,dao.tripEvents(plan.id).first().size)
+        }
+        Unit
+    }
     @Test fun diagnosticAttemptPersistsWithoutInventingReadings() = runBlocking {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         withDatabase(Room.inMemoryDatabaseBuilder(context,LocalDatabase::class.java).build()){db->
