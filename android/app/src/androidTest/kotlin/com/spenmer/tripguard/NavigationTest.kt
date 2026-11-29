@@ -6,11 +6,24 @@ import org.junit.Test
 class NavigationTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
     private fun enterLocalMode() {
-        rule.waitUntil(15000) { rule.onAllNodesWithText("Continue locally").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("Continue locally").performClick()
+        rule.waitUntil(15000) { rule.onAllNodesWithText("Welcome to TripGuard").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Continue locally").performScrollTo().performClick()
     }
     private fun scrollTo(text: String) {
         rule.onNode(hasScrollAction()).performScrollToNode(hasText(text))
+    }
+    @Test fun identityPreviewDoesNotAuthenticate() {
+        rule.onNodeWithText("Continue with Google").performScrollTo().performClick()
+        rule.onNodeWithText("Google sign-in").assertExists()
+        rule.onNodeWithText("OK").performClick()
+        rule.onNodeWithText("Continue with LinkedIn").performScrollTo().performClick()
+        rule.onNodeWithText("LinkedIn sign-in").assertExists()
+        rule.onNodeWithText("OK").performClick()
+        rule.onNodeWithText("Continue with OTP").assertIsNotEnabled()
+        rule.onNodeWithText("Mobile number").performTextInput("9876543210")
+        rule.onNodeWithText("Continue with OTP").performClick()
+        rule.onNodeWithText("Mobile OTP").assertExists()
+        rule.onNodeWithText("OK").performClick()
     }
     @Test fun rescueAccessibleWithoutVehicle() {
         rule.onNodeWithText("SOS").performClick()
@@ -21,7 +34,7 @@ class NavigationTest {
     }
     @Test fun privacyClearRequiresConfirmation() {
         enterLocalMode()
-        rule.onNodeWithText("Settings").performClick()
+        rule.onNodeWithText("More").performClick()
         scrollTo("Manage local data")
         rule.onNodeWithText("Manage local data").performClick()
         rule.onNodeWithText("Clear all local data").performClick()
@@ -31,7 +44,7 @@ class NavigationTest {
     }
     @Test fun capabilitiesDiscloseMissingMonitoring() {
         enterLocalMode()
-        rule.onNodeWithText("Settings").performClick()
+        rule.onNodeWithText("More").performClick()
         scrollTo("View capabilities")
         rule.onNodeWithText("View capabilities").performClick()
         scrollTo("Not available")
@@ -49,7 +62,7 @@ class NavigationTest {
     }
     @Test fun guardianPreviewDoesNotClaimActiveMonitoring() {
         enterLocalMode()
-        rule.onNodeWithText("Settings").performClick()
+        rule.onNodeWithText("More").performClick()
         rule.onNodeWithText("Explore future features").performClick()
         rule.onNodeWithText("Explore Guardian").performClick()
         rule.onNodeWithText("FUTURE FEATURE • INTERACTIVE PREVIEW").assertExists()
@@ -62,7 +75,7 @@ class NavigationTest {
     }
     @Test fun devicePreviewDisclosesUnverifiedCompatibility() {
         enterLocalMode()
-        rule.onNodeWithText("Settings").performClick()
+        rule.onNodeWithText("More").performClick()
         rule.onNodeWithText("Explore future features").performClick()
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Explore Connected devices"))
         rule.onNodeWithText("Explore Connected devices").performClick()

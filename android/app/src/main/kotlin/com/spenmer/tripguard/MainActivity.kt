@@ -35,9 +35,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(
-                primary = Color(0xFF075D59), onPrimary = Color.White,
-                secondary = Color(0xFF43656B), background = Color(0xFFF5F8F7),
-                surface = Color.White, error = Color(0xFFB3261E)
+                primary = Color(0xFF2563EB), onPrimary = Color.White,
+                primaryContainer = Color(0xFFDBEAFE), onPrimaryContainer = Color(0xFF142B49),
+                secondary = Color(0xFF64748B), secondaryContainer = Color(0xFFE2E8F0), onSecondaryContainer = Color(0xFF142B49),
+                tertiary = Color(0xFF0D9488), tertiaryContainer = Color(0xFFCCFBF1), onTertiaryContainer = Color(0xFF142B49),
+                background = Color(0xFFF4F7FB), onBackground = Color(0xFF142B49),
+                surface = Color.White, onSurface = Color(0xFF142B49), surfaceVariant = Color(0xFFF4F7FB),
+                onSurfaceVariant = Color(0xFF475569), outline = Color(0xFF64748B), error = Color(0xFFB3261E)
             )) { TripGuard() }
         }
     }
@@ -105,31 +109,33 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var feature by rememberSaveable { mutableStateOf(Feature.GUARDIAN) }
+    var localPreview by rememberSaveable { mutableStateOf(false) }
     val openFeature: (Feature) -> Unit = { feature = it; page = Page.FEATURE }
     val navigate: (Page) -> Unit = { page = it }
-    BackHandler(page != Page.HOME) { page = when (page) { Page.FEATURE -> Page.FEATURES; Page.FEATURES -> Page.SETTINGS; Page.ADD -> Page.GARAGE; Page.RC_CAPTURE -> Page.GARAGE; Page.VISUAL_CAPTURE -> Page.INSPECTION; Page.PREPARE, Page.REST_STOP -> Page.JOURNEY; Page.CONTACTS -> Page.RESCUE; else -> Page.HOME } }
+    BackHandler(page != Page.HOME && page != Page.WELCOME) { page = if (!localPreview) Page.WELCOME else when (page) { Page.FEATURE -> Page.FEATURES; Page.FEATURES -> Page.SETTINGS; Page.ADD -> Page.GARAGE; Page.RC_CAPTURE -> Page.GARAGE; Page.VISUAL_CAPTURE -> Page.INSPECTION; Page.PREPARE, Page.REST_STOP -> Page.JOURNEY; Page.CONTACTS -> Page.RESCUE; else -> Page.HOME } }
     Scaffold(
-        topBar = { TopAppBar(title = { Text(if (page == Page.HOME) "TripGuard" else page.title) },
+        topBar = { TopAppBar(title = { Text(if (page == Page.HOME || page == Page.WELCOME) "TripGuard" else page.title) },
             actions = { if (page != Page.RESCUE) TextButton(onClick = { page = Page.RESCUE }) { Text("SOS") } }) },
         bottomBar = {
-            NavigationBar {
-                listOf(Page.HOME, Page.GARAGE, Page.JOURNEY, Page.SETTINGS).forEach { target ->
+            if (localPreview && page != Page.WELCOME) NavigationBar(containerColor = Color.White) {
+                listOf(Page.HOME, Page.GARAGE, Page.HISTORY, Page.JOURNEY, Page.SETTINGS).forEach { target ->
                     NavigationBarItem(selected = page == target, onClick = { page = target },
-                        icon = { Text(when(target) { Page.HOME -> "⌂"; Page.GARAGE -> "▣"; Page.JOURNEY -> "↗"; else -> "⚙" }) },
-                        label = { Text(target.title) })
+                        icon = { TripNavIcon(target) },
+                        label = { Text(when(target) { Page.HISTORY -> "Health"; Page.JOURNEY -> "Trips"; Page.SETTINGS -> "More"; else -> target.title }) },
+                        colors = NavigationBarItemDefaults.colors(indicatorColor = Color(0xFFDBEAFE)))
                 }
             }
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+            if (localPreview && page != Page.WELCOME) Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
                 Text("LOCAL PREVIEW • No live monitoring", Modifier.fillMaxWidth().padding(12.dp),
                     style = MaterialTheme.typography.labelMedium)
             }
             if (vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             vm.failure?.let { message -> Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) { Text(message, Modifier.weight(1f)); TextButton(onClick = vm::dismissFailure) { Text("Dismiss") } } }
             Box(Modifier.weight(1f)) {
-                if (page != Page.RESCUE && !vm.ready) {
+                if (page != Page.RESCUE && page != Page.WELCOME && !vm.ready) {
                     Column(Modifier.padding(16.dp)) { Text("Local storage is loading or unavailable."); if (vm.failure != null) Text("Restart the app to retry.") }
                 } else when(page) {
                     Page.HOME -> Home(vm.vehicles.size, navigate)
@@ -151,8 +157,8 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
                     Page.REST_STOP -> RestStop { selectedId = null; page = Page.INSPECTION }
                     Page.CONTACTS -> TrustedContacts(vm.contacts, vm.busy, vm::saveContact, vm::removeContact)
                     Page.RESCUE -> Rescue { page = Page.CONTACTS }
-                    Page.SETTINGS -> Settings({ page = Page.PRIVACY }, { page = Page.CAPABILITIES }, { page = Page.CONTACTS }, { page = Page.FEATURES })
-                    Page.WELCOME -> Welcome { page = Page.HOME }
+                    Page.SETTINGS -> Settings({ page = Page.PRIVACY }, { page = Page.CAPABILITIES }, { page = Page.CONTACTS }, { page = Page.FEATURES }, { localPreview = false; selectedId = null; editingId = null; page = Page.WELCOME })
+                    Page.WELCOME -> LoginPreview { localPreview = true; page = Page.HOME }
                     Page.CAPABILITIES -> Capabilities()
                     Page.PRIVACY -> Privacy { vm.clearPreview { selectedId = null; editingId = null; page = Page.HOME } }
                 }
@@ -169,31 +175,42 @@ private typealias LazyListScopeBody = androidx.compose.foundation.lazy.LazyListS
 
 @Composable
 private fun ActionCard(title: String, detail: String, button: String, action: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    OutlinedCard(Modifier.fillMaxWidth(), colors = CardDefaults.outlinedCardColors(containerColor = Color.White)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
+            Text(title, style = MaterialTheme.typography.titleMedium)
             Text(detail, style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = action, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(button) }
+            TextButton(onClick = action, modifier = Modifier.heightIn(min = 48.dp)) { Text(button + "") }
         }
     }
 }
 @Composable
 private fun Home(count: Int, navigate: (Page) -> Unit) = Body {
     item {
-        Text("Every vehicle. Every journey.", style = MaterialTheme.typography.headlineMedium)
-        Text("Prevent • Detect • Protect", style = MaterialTheme.typography.titleMedium)
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142B49))) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Ready for your next drive?", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+                Text("Prepare, check and travel with confidence.", color = Color(0xFFDBEAFE))
+                Button(onClick = { navigate(Page.JOURNEY) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Plan journey") }
+            }
+        }
     }
+    item { Text("Your vehicles", style = MaterialTheme.typography.titleLarge) }
     item { ActionCard("My garage", "$count vehicles stored on this device", "Manage vehicles") { navigate(Page.GARAGE) } }
-    item { ActionCard("Before you travel", "Guided stationary visual checks, not a certified inspection.", "Start safety check") { navigate(Page.INSPECTION) } }
-    item { ActionCard("My journey", "Record a destination and prepare before departure.", "Plan journey") { navigate(Page.JOURNEY) } }
-    item { ActionCard("Vehicle health", "Review observations stored on this device.", "View history") { navigate(Page.HISTORY) } }
-    item { ActionCard("Emergency assistance", "Access guidance without signing in.", "Open emergency assistance") { navigate(Page.RESCUE) } }
-    item { ActionCard("Future features", "Explore clearly labelled previews of connected services.", "Explore future features") { navigate(Page.FEATURES) } }
+    item { Text("Quick actions", style = MaterialTheme.typography.titleLarge) }
+    item {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { navigate(Page.INSPECTION) }, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) { Text("Start safety check") }
+            OutlinedButton(onClick = { navigate(Page.HISTORY) }, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) { Text("View history") }
+        }
+    }
+    item { Text("Stationary visual checks only. No live monitoring or certified roadworthiness.", style = MaterialTheme.typography.bodySmall) }
+    item { ActionCard("Emergency assistance", "Guidance available without an account.", "Open emergency assistance") { navigate(Page.RESCUE) } }
 }
 @Composable
 private fun Garage(vehicles: List<Vehicle>, add: () -> Unit, capture: () -> Unit, edit: (Vehicle) -> Unit, inspect: (Vehicle) -> Unit) = Body {
-    item { Button(onClick = add, modifier = Modifier.fillMaxWidth()) { Text("Add vehicle") } }
-    item { OutlinedButton(onClick = capture, modifier = Modifier.fillMaxWidth()) { Text("Optional RC capture") } }
+    item { Text("My garage", style = MaterialTheme.typography.headlineSmall); Text("Manage your owned or authorized vehicles.") }
+    item { Button(onClick = capture, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Optional RC capture") } }
+    item { OutlinedButton(onClick = add, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Add vehicle") } }
     if (vehicles.isEmpty()) item { Text("No vehicles yet. Add a motorcycle, car or commercial vehicle.") }
     items(vehicles, key = { it.id }) { v ->
         Card(Modifier.fillMaxWidth()) {
@@ -389,25 +406,18 @@ private fun Rescue(contacts: () -> Unit) {
     }
 }
 @Composable
-private fun Settings(privacy: () -> Unit, capabilities: () -> Unit, contacts: () -> Unit, features: () -> Unit) = Body {
+private fun Settings(privacy: () -> Unit, capabilities: () -> Unit, contacts: () -> Unit, features: () -> Unit, exitPreview: () -> Unit) = Body {
     item { ActionCard("Future features", "Explore non-operational feature previews.", "Explore future features", features) }
     item { ActionCard("Trusted contacts", "Manage local emergency contacts.", "Manage trusted contacts", contacts) }
     item { ActionCard("Privacy and local data", "Review or clear local records.", "Manage local data", privacy) }
     item { ActionCard("Vehicle capabilities", "Understand supported and unavailable checks.", "View capabilities", capabilities) }
+    item { TextButton(onClick = exitPreview, modifier = Modifier.heightIn(min = 48.dp)) { Text("Exit local preview") } }
     item { Text("Local preview", style = MaterialTheme.typography.headlineSmall) }
     item { Text("No account, internet permission or cloud synchronisation. Records are stored locally on this device.") }
     item { Text("Device integrations, AI diagnosis and remote Guardian functionality are not available in this build.") }
     item { Text("Safety limitation: TripGuard is not a replacement for professional inspections, manufacturer warnings or emergency services.") }
 }
 
-@Composable
-private fun Welcome(continueLocal: () -> Unit) = Body {
-    item { Text("TripGuard", style = MaterialTheme.typography.headlineLarge) }
-    item { Text("Prevent • Detect • Protect", style = MaterialTheme.typography.titleLarge) }
-    item { Text("Prepare for journeys with guided visual checks and emergency guidance. No account is required.") }
-    item { Text("This preview stores records locally. It does not detect hidden mechanical faults, track your journey or dispatch help. Emergency location is optional.") }
-    item { Button(onClick = continueLocal, modifier = Modifier.fillMaxWidth()) { Text("Continue locally") } }
-}
 @Composable
 private fun Capabilities() = Body {
     item { Text("Supported in this preview", style = MaterialTheme.typography.titleLarge) }
