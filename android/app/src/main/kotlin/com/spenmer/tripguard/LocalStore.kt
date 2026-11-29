@@ -63,14 +63,45 @@ data class PlannedTripRow(@PrimaryKey val id: String, val origin: String, val de
         stops=stops, vehicleId=vehicleId, vehicleName=vehicleName, departure=departure,
         terrain=terrain, distanceKm=distanceKm, routePreference=routePreference, tripId=id)
 }
+@Entity(tableName="trip_events", indices=[Index(value=["tripId","recordedAt"])])
+data class TripEventRow(@PrimaryKey(autoGenerate=true) val id:Long=0,val tripId:String,val vehicleId:String,
+    val phase:String,val kind:String,val source:String,val recordedAt:Long,val detail:String)
+
 @Dao
 abstract class LocalDao {
     @Query("SELECT * FROM planned_trips ORDER BY departure, id") abstract fun plannedTrips(): Flow<List<PlannedTripRow>>
     @Upsert abstract suspend fun savePlan(row: PlannedTripRow)
+    @Query("SELECT * FROM trip_events WHERE tripId = :tripId ORDER BY recordedAt, id") abstract fun tripEvents(tripId:String): Flow<List<TripEventRow>>
+    @Insert protected abstract suspend fun appendEvent(event:TripEventRow)
+    @Query("SELECT * FROM planned_trips WHERE id = :id") protected abstract suspend fun planById(id:String):PlannedTripRow?
+    @Query("DELETE FROM trip_events") protected abstract suspend fun clearEvents()
+    @Transaction open suspend fun savePlanWithEvidence(row:PlannedTripRow,now:Long) {
+        savePlan(row)
+        appendEvent(TripEventRow(tripId=row.id,vehicleId=row.vehicleId,phase="BEFORE",kind="PLAN_SAVED",source="APP",recordedAt=now,detail="Trip plan saved locally."))
+    }
+    @Transaction open suspend fun recordTripCheck(row:InspectionRow) {
+        if(row.tripId.isNotBlank()) {
+            val expected=when(row.phase) {
+                "BEFORE" -> planById(row.tripId)?.vehicleId
+                "DURING" -> activeJourney()?.takeIf{it.tripId==row.tripId}?.vehicleId
+                else -> null
+            }
+            check(expected!=null && expected==row.vehicleId)
+            appendEvent(TripEventRow(tripId=row.tripId,vehicleId=row.vehicleId,phase=row.phase,kind="CHECK_RECORDED",source="MANUAL",recordedAt=row.recordedAt,detail=SafetyPolicy.advice(Finding.valueOf(row.finding))))
+        }
+        record(row)
+    }
+    @Transaction open suspend fun recordOfflineReview(tripId:String,now:Long) {
+        val plan=planById(tripId)
+        val active=activeJourney()?.takeIf{it.tripId==tripId}
+        val vehicle=plan?.vehicleId ?: active?.vehicleId ?: error("Trip unavailable")
+        appendEvent(TripEventRow(tripId=tripId,vehicleId=vehicle,phase=if(plan!=null)"BEFORE" else "DURING",kind="OFFLINE_GUIDANCE_REVIEWED",source="USER",recordedAt=now,detail="Local emergency guidance reviewed; no offline map or facility pack verified."))
+    }
     @Query("DELETE FROM planned_trips WHERE id = :id") abstract suspend fun deletePlan(id: String)
     @Query("DELETE FROM planned_trips") protected abstract suspend fun clearPlans()
     @Transaction open suspend fun beginPlan(row: PlannedTripRow, startedAt: Long) {
         check(start(row.active(startedAt)) != -1L)
+        appendEvent(TripEventRow(tripId=row.id,vehicleId=row.vehicleId,phase="DURING",kind="TRIP_STARTED",source="APP",recordedAt=startedAt,detail="Local trip started; live navigation and OBD not connected."))
         deletePlan(row.id)
     }
     @Query("SELECT * FROM vehicles ORDER BY name, id") abstract fun vehicles(): Flow<List<VehicleRow>>
@@ -92,6 +123,7 @@ abstract class LocalDao {
     @Transaction open suspend fun end(endedAt: Long) {
         val active = activeJourney() ?: return
         archive(CompletedJourneyRow(destination = active.destination, startedAt = active.startedAt, endedAt = endedAt, origin = active.origin, stops = active.stops, vehicleId = active.vehicleId, vehicleName = active.vehicleName, departure = active.departure, terrain = active.terrain, distanceKm = active.distanceKm, routePreference = active.routePreference, tripId = active.tripId))
+        if(active.tripId.isNotBlank()) appendEvent(TripEventRow(tripId=active.tripId,vehicleId=active.vehicleId,phase="AFTER",kind="TRIP_ENDED",source="APP",recordedAt=endedAt,detail="Local trip ended; arrival not independently verified."))
         clearActiveJourney()
     }
     @Query("DELETE FROM vehicles") protected abstract suspend fun clearVehicles()
@@ -103,10 +135,11 @@ abstract class LocalDao {
         clearContacts()
         clearCompletedJourneys()
         clearPlans()
+        clearEvents()
     }
 }
 
-@Database(entities = [VehicleRow::class, InspectionRow::class, JourneyRow::class, TrustedContactRow::class, CompletedJourneyRow::class, PlannedTripRow::class], version = 5, exportSchema = true)
+@Database(entities = [VehicleRow::class, InspectionRow::class, JourneyRow::class, TrustedContactRow::class, CompletedJourneyRow::class, PlannedTripRow::class, TripEventRow::class], version = 6, exportSchema = true)
 abstract class LocalDatabase : RoomDatabase() {
     abstract fun dao(): LocalDao
     companion object {
@@ -160,10 +193,16 @@ abstract class LocalDatabase : RoomDatabase() {
                 db.execSQL("CREATE TABLE IF NOT EXISTS planned_trips (id TEXT NOT NULL PRIMARY KEY, origin TEXT NOT NULL, destination TEXT NOT NULL, vehicleId TEXT NOT NULL, vehicleName TEXT NOT NULL, departure TEXT NOT NULL, stops TEXT NOT NULL, terrain TEXT NOT NULL, distanceKm TEXT NOT NULL, routePreference TEXT NOT NULL)")
             }
         }
+        val MIGRATION_5_6 = object : Migration(5,6) {
+            override fun migrate(db:SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS trip_events (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, tripId TEXT NOT NULL, vehicleId TEXT NOT NULL, phase TEXT NOT NULL, kind TEXT NOT NULL, source TEXT NOT NULL, recordedAt INTEGER NOT NULL, detail TEXT NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_trip_events_tripId_recordedAt ON trip_events (tripId, recordedAt)")
+            }
+        }
         @Volatile private var instance: LocalDatabase? = null
         fun get(context: Context): LocalDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, LocalDatabase::class.java,
-                "tripguard-local.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
+                "tripguard-local.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { instance = it }
         }
     }
 }

@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 
 @Composable
-internal fun TripCentre(plans:List<PlannedTripRow>,active:JourneyRow?,completed:List<CompletedJourneyRow>,vehicles:List<VehicleRow>,busy:Boolean,newTrip:()->Unit,begin:(PlannedTripRow)->Unit,delete:(String)->Unit,end:()->Unit,inspect:(String?,String,String)->Unit,evidence:(String)->Unit,sos:()->Unit) {
+internal fun TripCentre(plans:List<PlannedTripRow>,active:JourneyRow?,completed:List<CompletedJourneyRow>,vehicles:List<VehicleRow>,busy:Boolean,newTrip:()->Unit,begin:(PlannedTripRow)->Unit,delete:(String)->Unit,end:()->Unit,inspect:(String?,String,String)->Unit,evidence:(String)->Unit,sos:()->Unit,offline:(String)->Unit) {
     var filter by rememberSaveable{mutableStateOf("All")}
     var pendingStart by remember{mutableStateOf<PlannedTripRow?>(null)}
     var pendingDelete by remember{mutableStateOf<PlannedTripRow?>(null)}
@@ -30,6 +30,7 @@ internal fun TripCentre(plans:List<PlannedTripRow>,active:JourneyRow?,completed:
                 TextButton(onClick={inspect(active.vehicleId.takeIf{it.isNotBlank()},active.tripId,"DURING")}){Text("Rest-stop vehicle check")}
                 TextButton(onClick={evidence(active.tripId)}){Text("Trip evidence")}
                 TextButton(onClick=sos){Text("Roadside assistance")}
+                TextButton(onClick={offline(active.tripId)},enabled=active.tripId.isNotBlank()){Text("Offline safety")}
                 Button(onClick={confirmEnd=true},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("End trip")}
             }}
         }
@@ -43,6 +44,7 @@ internal fun TripCentre(plans:List<PlannedTripRow>,active:JourneyRow?,completed:
                 Text("Vehicle / passenger travel insurance: review coverage independently. No booking or quote connected.")
                 TextButton(onClick={inspect(plan.vehicleId,plan.id,"BEFORE")},enabled=vehicles.any{it.id==plan.vehicleId}){Text("Pre-trip vehicle check")}
                 TextButton(onClick={evidence(plan.id)}){Text("Preparation evidence")}
+                TextButton(onClick={offline(plan.id)}){Text("Review offline safety")}
                 Button(onClick={pendingStart=plan},enabled=active==null&&!busy&&vehicles.any{it.id==plan.vehicleId},modifier=Modifier.fillMaxWidth()){Text("Start trip")}
                 TextButton(onClick={pendingDelete=plan},enabled=!busy){Text("Remove plan")}
             }}
@@ -65,7 +67,7 @@ internal fun TripCentre(plans:List<PlannedTripRow>,active:JourneyRow?,completed:
 @Composable
 private fun TripPanel(content:@Composable ColumnScope.()->Unit){OutlinedCard(Modifier.fillMaxWidth(),colors=CardDefaults.outlinedCardColors(containerColor=Color.White)){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)}}
 @Composable
-internal fun TripEvidence(tripId:String,history:List<InspectionPreview>){
+internal fun TripEvidence(tripId:String,history:List<InspectionPreview>,events:List<TripEventRow>){
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         item{Text("Trip evidence",style=MaterialTheme.typography.headlineSmall);Text("Local observations, not certified diagnostics.")}
         if(tripId.isBlank())item{Text("Legacy trip has no unique evidence link.")}
@@ -75,6 +77,8 @@ internal fun TripEvidence(tripId:String,history:List<InspectionPreview>){
             if(records.isEmpty())item{Text("No observations recorded.")}
             items(records){r->TripPanel{Text(r.vehicle,style=MaterialTheme.typography.titleMedium);Text(r.finding.name.replace('_',' '));Text("${r.completed} / ${r.total} checks observed");Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(r.recordedAt)))}}
         }
+        item{Text("Trip activity and guidance",style=MaterialTheme.typography.titleMedium)}
+        items(events,key={it.id}){event->TripPanel{Text(event.kind.replace('_',' '),style=MaterialTheme.typography.titleMedium);Text(event.phase+" · "+event.source);Text(event.detail);Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(event.recordedAt)))}}
         item{TripPanel{Text("OBD evidence");Text("No qualified device connected. No telemetry samples recorded.")}}
     }
 }
@@ -82,3 +86,14 @@ internal fun TripEvidence(tripId:String,history:List<InspectionPreview>){
 internal fun SubscriptionPreview(){Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text("Your plan",style=MaterialTheme.typography.headlineSmall);TripPanel{Text("Essential safety");Text("Manual checks and emergency guidance remain accessible.");Text("No paid plan activated.")};TripPanel{Text("AI guidance and connected diagnostics");Text("Requires qualified integrations and future subscription entitlement.");Button(onClick={},enabled=false){Text("Not available yet")}}}}
 @Composable
 internal fun AccessoryPreview(){Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text("Travel essentials",style=MaterialTheme.typography.headlineSmall);TripPanel{Text("Tyre pressure equipment");Text("Choose equipment compatible with your vehicle.")};TripPanel{Text("Emergency kit and first aid");Text("Review manufacturer guidance and applicable requirements.")};TripPanel{Text("Connected diagnostic devices");Text("Compatibility and purchase integrations not yet verified.")}}}
+
+@Composable
+internal fun OfflineSafety(tripId:String,busy:Boolean,review:()->Unit,sos:()->Unit){
+    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        item{Text("Offline safety",style=MaterialTheme.typography.headlineSmall);Text("Available on this device without internet.")}
+        item{TripPanel{Text("Before departure",style=MaterialTheme.typography.titleMedium);Text("Save destination and emergency contacts. Check manufacturer guidance, fuel or charging and vehicle documents. Arrange route maps independently before leaving coverage.")}}
+        item{TripPanel{Text("If assistance is needed",style=MaterialTheme.typography.titleMedium);Text("Stop in a safe place. Use hazard lights when appropriate. Do not attempt unsafe repairs. Emergency calls require an available network; no automatic dispatch.");TextButton(onClick=sos){Text("Open emergency assistance")}}}
+        item{TripPanel{Text("Offline availability",style=MaterialTheme.typography.titleMedium);Text("Local trip records and manual guidance: available. Downloaded navigation, restaurant and garage packs: not connected. Live vehicle telemetry: not connected.")}}
+        item{Button(onClick=review,enabled=tripId.isNotBlank()&&!busy,modifier=Modifier.fillMaxWidth()){Text("Record guidance reviewed")};Text("Records your review, not a verified safety or offline readiness result.")}
+    }
+}

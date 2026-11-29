@@ -55,7 +55,7 @@ class LocalStoreTest {
                 old.version = 1
             } finally { old.close() }
             withDatabase(Room.databaseBuilder(context, LocalDatabase::class.java, name)
-                .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3, LocalDatabase.MIGRATION_3_4, LocalDatabase.MIGRATION_4_5).build()) { db ->
+                .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3, LocalDatabase.MIGRATION_3_4, LocalDatabase.MIGRATION_4_5, LocalDatabase.MIGRATION_5_6).build()) { db ->
                 val dao = db.dao()
                 assertEquals("Existing car", dao.vehicles().first().single().name)
                 assertEquals("", dao.vehicles().first().single().registration)
@@ -78,6 +78,35 @@ class LocalStoreTest {
         Unit
     }
 
+    @Test fun tripEventsSurviveArchiveAndClear() = runBlocking {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        withDatabase(Room.inMemoryDatabaseBuilder(context,LocalDatabase::class.java).build()){db->
+            val dao=db.dao()
+            val plan=PlannedTripRow("event-trip","Origin","Destination","v1","Test car","","","Mixed","","No preference")
+            dao.savePlanWithEvidence(plan,10)
+            dao.recordOfflineReview(plan.id,20)
+            dao.recordTripCheck(InspectionRow(vehicle="Test car",finding="UNABLE_TO_ASSESS",completed=0,total=6,recordedAt=30,vehicleId="v1",tripId=plan.id,phase="BEFORE"))
+            dao.beginPlan(plan,40)
+            dao.end(50)
+            assertEquals(listOf("PLAN_SAVED","OFFLINE_GUIDANCE_REVIEWED","CHECK_RECORDED","TRIP_STARTED","TRIP_ENDED"),dao.tripEvents(plan.id).first().map{it.kind})
+            dao.clearAll()
+            assertTrue(dao.tripEvents(plan.id).first().isEmpty())
+        }
+        Unit
+    }
+    @Test fun wrongVehicleCannotWriteTripEvidence() = runBlocking {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        withDatabase(Room.inMemoryDatabaseBuilder(context,LocalDatabase::class.java).build()){db->
+            val dao=db.dao()
+            val plan=PlannedTripRow("event-trip","Origin","Destination","v1","Test car","","","Mixed","","No preference")
+            dao.savePlanWithEvidence(plan,10)
+            val rejected=runCatching{dao.recordTripCheck(InspectionRow(vehicle="Other",finding="UNABLE_TO_ASSESS",completed=0,total=6,recordedAt=20,vehicleId="v2",tripId=plan.id,phase="BEFORE"))}
+            assertTrue(rejected.isFailure)
+            assertTrue(dao.inspections().first().isEmpty())
+            assertEquals(1,dao.tripEvents(plan.id).first().size)
+        }
+        Unit
+    }
     @Test fun plannedTripAndEvidenceKeepStableIdentity() = runBlocking {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         withDatabase(Room.inMemoryDatabaseBuilder(context,LocalDatabase::class.java).build()){db->
