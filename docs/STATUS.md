@@ -64,3 +64,6 @@ Owner screenshot review rejected generic layouts; revised navigation Home/Vehicl
 
 ## Consumer UX batch 4 regression — 2026-11-29
 Operator receipt 04427742a1cbaa2d972b4cbe5a8a7e1549faf247: Gradle exit 0, 14m01s, 83 tasks (22 executed, 61 up-to-date), domain 8/8 and instrumentation 15/15 PASS, zero failed/skipped, lint and APK assembly gates PASS. Four non-blocking quadraticBezierTo deprecation warnings in ConsumerExperience.kt and LoginPreview.kt. APK installation PASS; post-install launch failed with Android activity service broken pipe / service missing, foreground not verified. Runtime and visual acceptance pending; no evidence of app-specific crash in supplied log. Reuse existing APK; inspect emulator boot and activity service before restart. V4 schema backup verified, schema contents still not supplied. No CI/main merge.
+
+## Consumer UX runtime recovery — 2026-11-29
+Operator confirms cold restart of existing AVD without data wipe, boot completed, Activity Manager service restored, MainActivity cold launch Status ok (8169 ms), TRIPGUARD_RUNTIME=PASS on candidate 04427742a1cbaa2d972b4cbe5a8a7e1549faf247. Preserve prior 23/23 regression receipt; no rebuild required. Root cause of previous Android system failure remains unconfirmed. Manual visual acceptance pending. No CI/main merge.
