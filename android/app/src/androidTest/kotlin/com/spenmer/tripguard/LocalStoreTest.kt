@@ -78,6 +78,34 @@ class LocalStoreTest {
         Unit
     }
 
+    @Test fun diagnosticAttemptPersistsWithoutInventingReadings() = runBlocking {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        withDatabase(Room.inMemoryDatabaseBuilder(context,LocalDatabase::class.java).build()){db->
+            val dao=db.dao()
+            val plan=PlannedTripRow("dtc-trip","Origin","Destination","v1","Test car","","","Mixed","","No preference")
+            dao.savePlanWithEvidence(plan,10)
+            dao.recordDiagnosticSnapshot(emptyList(),plan.id,"v1","BEFORE",com.spenmer.tripguard.domain.DiagnosticSnapshotPolicy.storedCodes("NO DATA"),20)
+            assertTrue(dao.telemetry(plan.id).first().isEmpty())
+            assertTrue(dao.tripEvents(plan.id).first().last().detail.startsWith("Unavailable"))
+            dao.beginPlan(plan,30)
+            dao.recordDiagnosticSnapshot(emptyList(),plan.id,"v1","DURING",com.spenmer.tripguard.domain.DiagnosticSnapshotPolicy.storedCodes("43 01 03 01"),40)
+            dao.end(50)
+            assertEquals(2,dao.tripEvents(plan.id).first().count{it.kind=="OBD_STORED_CODES"})
+            assertTrue(dao.tripEvents(plan.id).first().any{it.detail.startsWith("P0301")})
+        }
+        Unit
+    }
+    @Test fun diagnosticSnapshotRejectsWrongVehicle() = runBlocking {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        withDatabase(Room.inMemoryDatabaseBuilder(context,LocalDatabase::class.java).build()){db->
+            val dao=db.dao()
+            val plan=PlannedTripRow("dtc-trip","Origin","Destination","v1","Test car","","","Mixed","","No preference")
+            dao.savePlanWithEvidence(plan,10)
+            assertTrue(runCatching{dao.recordDiagnosticSnapshot(emptyList(),plan.id,"v2","BEFORE",com.spenmer.tripguard.domain.DiagnosticSnapshotPolicy.storedCodes("43 00"),20)}.isFailure)
+            assertEquals(1,dao.tripEvents(plan.id).first().size)
+        }
+        Unit
+    }
     @Test fun telemetryPersistsAcrossTripArchive() = runBlocking {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         withDatabase(Room.inMemoryDatabaseBuilder(context,LocalDatabase::class.java).build()){db->

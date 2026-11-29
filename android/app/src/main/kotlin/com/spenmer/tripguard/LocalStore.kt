@@ -82,6 +82,15 @@ abstract class LocalDao {
     @Query("SELECT * FROM telemetry_samples WHERE tripId=:tripId ORDER BY recordedAt DESC,id DESC") abstract fun telemetry(tripId:String):Flow<List<TelemetryRow>>
     @Insert protected abstract suspend fun insertTelemetry(rows:List<TelemetryRow>)
     @Query("DELETE FROM telemetry_samples") protected abstract suspend fun clearTelemetry()
+    @Transaction open suspend fun recordDiagnosticSnapshot(rows:List<TelemetryRow>,tripId:String,vehicleId:String,phase:String,result:DtcReadResult,observedAt:Long) {
+        val expected=when(phase){"BEFORE"->planById(tripId)?.vehicleId;"DURING"->activeJourney()?.takeIf{it.tripId==tripId}?.vehicleId;else->null}
+        check(tripId.isNotBlank() && expected!=null && expected==vehicleId && observedAt>0)
+        check(rows.all{it.tripId==tripId&&it.vehicleId==vehicleId&&it.phase==phase})
+        check(result.codes.size<=32 && result.codes.all{it.matches(Regex("[PCBU][0-3][0-9A-F]{3}"))} && (result.state==DtcReadState.RECEIVED || result.codes.isEmpty()))
+        recordTelemetry(rows)
+        val codeText=if(result.state==DtcReadState.UNAVAILABLE)"Unavailable" else if(result.codes.isEmpty())"None reported" else result.codes.joinToString(", ")
+        appendEvent(TripEventRow(tripId=tripId,vehicleId=vehicleId,phase=phase,kind="OBD_STORED_CODES",source="OBD_SPP_UNVERIFIED",recordedAt=observedAt,detail=codeText+" | "+DiagnosticSnapshotPolicy.VERSION+" | "+DiagnosticSnapshotPolicy.guidance(result)))
+    }
     @Transaction open suspend fun recordTelemetry(rows:List<TelemetryRow>) {
         if(rows.isEmpty())return
         val first=rows.first()

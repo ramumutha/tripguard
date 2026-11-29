@@ -81,7 +81,7 @@ internal fun TripEvidence(tripId:String,history:List<InspectionPreview>,events:L
         item{Text("Trip activity and guidance",style=MaterialTheme.typography.titleMedium)}
         items(events,key={it.id}){event->TripPanel{Text(event.kind.replace('_',' '),style=MaterialTheme.typography.titleMedium);Text(event.phase+" · "+event.source);Text(event.detail);Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(event.recordedAt)))}}
         item{Text("Recorded OBD snapshots",style=MaterialTheme.typography.titleMedium);Text(if(samples.isEmpty())"No telemetry samples recorded." else "Historical measurements · user-selected adapter, compatibility not independently verified.")}
-        items(samples,key={it.id}){sample->TripPanel{Text(sample.metric.replace('_',' '),style=MaterialTheme.typography.titleMedium);Text("${sample.value} ${sample.unit}");Text(sample.phase+" · "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(sample.recordedAt)));Text("Historical reading, not live data.",style=MaterialTheme.typography.bodySmall)}}
+        items(samples,key={it.id}){sample->TripPanel{Text(sample.metric.replace('_',' '),style=MaterialTheme.typography.titleMedium);Text("${sample.value} ${sample.unit}");Text(sample.phase+" · "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(sample.recordedAt)));Text("Historical reading · not live data.",style=MaterialTheme.typography.bodySmall)}}
     }
 }
 @Composable

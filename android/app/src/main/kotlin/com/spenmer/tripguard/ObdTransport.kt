@@ -3,6 +3,8 @@ package com.spenmer.tripguard
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import com.spenmer.tripguard.domain.ElmReadReply
+import com.spenmer.tripguard.domain.DiagnosticSnapshotPolicy
+import com.spenmer.tripguard.domain.DtcReadResult
 import com.spenmer.tripguard.domain.ReadMetric
 import com.spenmer.tripguard.domain.ReadOnlyObd
 import kotlinx.coroutines.Dispatchers
@@ -14,10 +16,11 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 internal data class ObdReading(val metric:ReadMetric,val value:Double,val recordedAt:Long)
+internal data class ObdSnapshot(val readings:List<ObdReading>,val dtc:DtcReadResult,val dtcAt:Long)
 
 /** User-selected bonded classic SPP device, finite stationary snapshot; never sends ECU write commands. */
 @SuppressLint("MissingPermission")
-internal suspend fun readObdSnapshot(device:BluetoothDevice):List<ObdReading> = suspendCancellableCoroutine { continuation ->
+internal suspend fun readObdSnapshot(device:BluetoothDevice):ObdSnapshot = suspendCancellableCoroutine { continuation ->
     val socket=try { device.createRfcommSocketToServiceRecord(UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")) }
         catch(e:Exception){continuation.resumeWithException(e);return@suspendCancellableCoroutine}
     val worker=Executors.newSingleThreadExecutor()
@@ -50,7 +53,8 @@ internal suspend fun readObdSnapshot(device:BluetoothDevice):List<ObdReading> = 
                 val reply=exchange(ReadOnlyObd.request(metric))
                 ElmReadReply.measurement(metric,reply)?.let{ObdReading(metric,it,System.currentTimeMillis())}
             }
-            if(continuation.isActive)continuation.resume(readings)
+            val dtc=DiagnosticSnapshotPolicy.storedCodes(exchange("03"))
+            if(continuation.isActive)continuation.resume(ObdSnapshot(readings,dtc,System.currentTimeMillis()))
         }catch(e:Exception){if(continuation.isActive)continuation.resumeWithException(e)}
         finally{timeout.cancel(false);close();timer.shutdownNow();worker.shutdown()}
     }

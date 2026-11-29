@@ -104,7 +104,12 @@ class TripGuardViewModel(application: Application) : AndroidViewModel(applicatio
     fun deletePlan(id: String) = change { dao.deletePlan(id) }
     fun tripEvents(id:String) = dao.tripEvents(id)
     fun telemetry(id:String) = dao.telemetry(id)
-    fun saveTelemetry(rows:List<TelemetryRow>,after:()->Unit) = change(after){dao.recordTelemetry(rows)}
+    internal fun saveDiagnosticSnapshot(tripId:String,vehicleId:String,phase:String,snapshot:ObdSnapshot,after:()->Unit) = change(after){
+        val now=System.currentTimeMillis()
+        check(DiagnosticSnapshotPolicy.freshForReview(snapshot.dtcAt,now)&&snapshot.readings.all{DiagnosticSnapshotPolicy.freshForReview(it.recordedAt,now)})
+        val rows=snapshot.readings.map{TelemetryRow(tripId=tripId,vehicleId=vehicleId,phase=phase,metric=it.metric.name,value=it.value,unit=it.metric.unit,recordedAt=it.recordedAt,source="OBD_SPP_UNVERIFIED")}
+        dao.recordDiagnosticSnapshot(rows,tripId,vehicleId,phase,snapshot.dtc,snapshot.dtcAt)
+    }
     fun reviewOffline(id:String) = change { dao.recordOfflineReview(id,System.currentTimeMillis()) }
     fun endJourney() = change { dao.end(System.currentTimeMillis()) }
     fun saveContact(row: TrustedContactRow, after: () -> Unit) = change(after) { dao.saveContact(row) }
@@ -177,7 +182,7 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
                         { id, trip, phase -> selectedId=id; inspectionTrip=trip; inspectionPhase=phase; page=Page.INSPECTION }, { evidenceTrip=it; page=Page.EVIDENCE }, { page=Page.RESCUE }, { evidenceTrip=it; page=Page.OFFLINE }, { evidenceTrip=it; page=Page.OBD })
                     Page.PLAN -> plannerState.SaveableStateProvider(planId) { JourneyPlanner(vm.vehicleRows, defaultVehicle?.id, null, emptyList(), vm.busy, vm::startJourney, vm::endJourney, { returnTo=Page.PLAN; editingId=null; page=Page.ADD }, { selectedId=it; inspectionTrip=""; inspectionPhase="VEHICLE"; page=Page.INSPECTION }, planId, { vm.savePlan(it) { page=Page.JOURNEY } }) }
                     Page.EVIDENCE -> { val events by remember(evidenceTrip){vm.tripEvents(evidenceTrip)}.collectAsState(initial=emptyList()); val samples by remember(evidenceTrip){vm.telemetry(evidenceTrip)}.collectAsState(initial=emptyList()); TripEvidence(evidenceTrip, vm.history, events, samples) }
-                    Page.OBD -> { val plan=vm.plans.firstOrNull{it.id==evidenceTrip}; val active=vm.journey?.takeIf{it.tripId==evidenceTrip}; if(plan==null && active==null) Text("Trip unavailable") else ObdSnapshotScreen(evidenceTrip,plan?.vehicleId ?: active!!.vehicleId,if(plan!=null)"BEFORE" else "DURING",plan?.vehicleName ?: active!!.vehicleName,vm.busy){vm.saveTelemetry(it){page=Page.EVIDENCE}} }
+                    Page.OBD -> { val plan=vm.plans.firstOrNull{it.id==evidenceTrip}; val active=vm.journey?.takeIf{it.tripId==evidenceTrip}; if(plan==null && active==null) Text("Trip unavailable") else ObdSnapshotScreen(evidenceTrip,plan?.vehicleId ?: active!!.vehicleId,if(plan!=null)"BEFORE" else "DURING",plan?.vehicleName ?: active!!.vehicleName,vm.busy){vm.saveDiagnosticSnapshot(evidenceTrip,plan?.vehicleId ?: active!!.vehicleId,if(plan!=null)"BEFORE" else "DURING",it){page=Page.EVIDENCE}} }
                     Page.OFFLINE -> OfflineSafety(evidenceTrip, vm.busy, {vm.reviewOffline(evidenceTrip)}, {page=Page.RESCUE})
                     Page.SUBSCRIPTION -> SubscriptionPreview()
                     Page.SHOP -> AccessoryPreview()
