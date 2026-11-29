@@ -55,12 +55,13 @@ class LocalStoreTest {
                 old.version = 1
             } finally { old.close() }
             withDatabase(Room.databaseBuilder(context, LocalDatabase::class.java, name)
-                .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3).build()) { db ->
+                .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3, LocalDatabase.MIGRATION_3_4).build()) { db ->
                 val dao = db.dao()
                 assertEquals("Existing car", dao.vehicles().first().single().name)
                 assertEquals("", dao.vehicles().first().single().registration)
                 assertEquals("CRITICAL", dao.inspections().first().single().finding)
                 assertEquals("Existing destination", dao.journey().first()?.destination)
+                assertEquals("", dao.journey().first()?.origin)
                 dao.end(200)
                 dao.end(300)
                 assertNull(dao.journey().first())
@@ -74,6 +75,26 @@ class LocalStoreTest {
                 assertTrue(dao.inspections().first().isEmpty())
             }
         } finally { context.deleteDatabase(name) }
+        Unit
+    }
+
+    @Test fun journeyPlanIsArchivedWithDetails() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        withDatabase(Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java).build()) { db ->
+            val dao = db.dao()
+            val plan = JourneyRow(destination="Test destination", startedAt=100, origin="Test origin", stops="Test stop", vehicleId="v1", vehicleName="Test car", departure="2027-01-01", terrain="Hills", distanceKm="220", routePreference="Prefer highways")
+            dao.start(plan)
+            assertEquals(plan, dao.journey().first())
+            dao.end(200)
+            val archived=dao.completedJourneys().first().single()
+            assertEquals(plan.origin, archived.origin)
+            assertEquals(plan.vehicleId, archived.vehicleId)
+            assertEquals(plan.stops, archived.stops)
+            assertEquals(plan.distanceKm, archived.distanceKm)
+            assertNull(dao.journey().first())
+            dao.clearAll()
+            assertTrue(dao.completedJourneys().first().isEmpty())
+        }
         Unit
     }
 

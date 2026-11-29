@@ -90,6 +90,14 @@ class NavigationTest {
         rule.onNodeWithText("Device unverified").performClick()
         rule.onNodeWithText("Selected: Device unverified").assertExists()
     }
+    @Test fun tripPlannerRequiresVehicleAndRouteDetails() {
+        enterLocalMode()
+        rule.onNodeWithText("Trips").performClick()
+        rule.onNodeWithText("Plan a journey").assertExists()
+        rule.onNodeWithText("Origin").assertExists()
+        scrollTo("Review journey")
+        rule.onNodeWithText("Review journey").assertIsNotEnabled()
+    }
     @Test fun garageAllowsAddingVehicle() {
         enterLocalMode()
         scrollTo("Manage vehicles")

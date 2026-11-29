@@ -47,14 +47,14 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class LocalSnapshot(val vehicles: List<VehicleRow>, val history: List<InspectionPreview>, val journey: String?, val contacts: List<TrustedContactRow>, val completed: List<CompletedJourneyRow>)
+private data class LocalSnapshot(val vehicles: List<VehicleRow>, val history: List<InspectionPreview>, val journey: JourneyRow?, val contacts: List<TrustedContactRow>, val completed: List<CompletedJourneyRow>)
 data class InspectionPreview(val vehicle: String, val finding: Finding, val completed: Int, val total: Int)
 class TripGuardViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = LocalDatabase.get(application).dao()
     var vehicleRows by mutableStateOf(emptyList<VehicleRow>()); private set
     var vehicles by mutableStateOf(emptyList<Vehicle>()); private set
     var history by mutableStateOf(emptyList<InspectionPreview>()); private set
-    var journey by mutableStateOf<String?>(null); private set
+    var journey by mutableStateOf<JourneyRow?>(null); private set
     var contacts by mutableStateOf(emptyList<TrustedContactRow>()); private set
     var completedJourneys by mutableStateOf(emptyList<CompletedJourneyRow>()); private set
     var ready by mutableStateOf(false); private set
@@ -64,7 +64,7 @@ class TripGuardViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             try {
                 combine(dao.vehicles(), dao.inspections(), dao.journey(), dao.contacts(), dao.completedJourneys()) { v, h, j, contacts, completed ->
-                    LocalSnapshot(v, h.map { InspectionPreview(it.vehicle, Finding.valueOf(it.finding), it.completed, it.total) }, j?.destination, contacts, completed)
+                    LocalSnapshot(v, h.map { InspectionPreview(it.vehicle, Finding.valueOf(it.finding), it.completed, it.total) }, j, contacts, completed)
                 }.collect { snapshot ->
                     vehicleRows = snapshot.vehicles; vehicles = snapshot.vehicles.map { it.domain() }; history = snapshot.history; journey = snapshot.journey; contacts = snapshot.contacts; completedJourneys = snapshot.completed; ready = true
                 }
@@ -91,8 +91,9 @@ class TripGuardViewModel(application: Application) : AndroidViewModel(applicatio
         dao.record(InspectionRow(vehicle = record.vehicle, finding = record.finding.name,
             completed = record.completed, total = record.total, recordedAt = System.currentTimeMillis()))
     }
-    fun startJourney(destination: String) = change {
-        check(dao.start(JourneyRow(destination = destination, startedAt = System.currentTimeMillis())) != -1L)
+    fun startJourney(plan: JourneyRow) = change {
+        check(vehicles.any { it.id == plan.vehicleId })
+        check(dao.start(plan.copy(startedAt = System.currentTimeMillis())) != -1L)
     }
     fun endJourney() = change { dao.end(System.currentTimeMillis()) }
     fun saveContact(row: TrustedContactRow, after: () -> Unit) = change(after) { dao.saveContact(row) }
@@ -153,11 +154,11 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
                     Page.HISTORY -> History(vm.history, { page = Page.INSPECTION })
                     Page.RC_CAPTURE -> CapturePreview(true) { editingId = null; page = Page.ADD }
                     Page.VISUAL_CAPTURE -> CapturePreview(false) { page = Page.INSPECTION }
-                    Page.JOURNEY -> Journey(vm.journey, vm.completedJourneys, vm::startJourney, vm::endJourney, { page = Page.PREPARE }, { page = Page.REST_STOP })
+                    Page.JOURNEY -> JourneyPlanner(vm.vehicleRows, vm.journey, vm.completedJourneys, vm.busy, vm::startJourney, vm::endJourney, { editingId = null; page = Page.ADD }, { selectedId = it; page = Page.INSPECTION })
                     Page.PREPARE -> JourneyPreparation { page = Page.JOURNEY }
                     Page.REST_STOP -> RestStop { selectedId = null; page = Page.INSPECTION }
                     Page.CONTACTS -> TrustedContacts(vm.contacts, vm.busy, vm::saveContact, vm::removeContact)
-                    Page.RESCUE -> Rescue { page = Page.CONTACTS }
+                    Page.RESCUE -> Rescue(if (localPreview) ({ page = Page.CONTACTS }) else null)
                     Page.SETTINGS -> Settings({ page = Page.PRIVACY }, { page = Page.CAPABILITIES }, { page = Page.CONTACTS }, { page = Page.FEATURES }, { localPreview = false; selectedId = null; editingId = null; page = Page.WELCOME })
                     Page.WELCOME -> LoginPreview { localPreview = true; page = Page.HOME }
                     Page.CAPABILITIES -> Capabilities()
@@ -305,42 +306,6 @@ private fun History(history: List<InspectionPreview>, inspect: () -> Unit) = Bod
     item { Button(onClick = inspect, modifier = Modifier.fillMaxWidth()) { Text("New inspection") } }
 }
 @Composable
-private fun Journey(active: String?, completed: List<CompletedJourneyRow>, start: (String) -> Unit, end: () -> Unit, prepare: () -> Unit, restStop: () -> Unit) {
-    var confirmEnd by remember { mutableStateOf(false) }
-    var destination by rememberSaveable { mutableStateOf("") }
-    Body {
-        item { Text("Journey preview", style = MaterialTheme.typography.headlineSmall) }
-        item { Text("Local destination and journey times only. No background tracking, location sharing or remote check-ins are active.") }
-        if (active == null) {
-            item { ActionCard("Prepare before travel", "Review offline travel preparedness.", "Review preparedness", prepare) }
-            item { OutlinedTextField(destination, { destination = it }, label = { Text("Destination") }, modifier = Modifier.fillMaxWidth()) }
-            item { Button(onClick = { start(destination.trim()) }, enabled = destination.isNotBlank() && destination.length <= 120,
-                modifier = Modifier.fillMaxWidth()) { Text("Start local journey preview") } }
-        } else {
-            item { Text("Destination: $active", style = MaterialTheme.typography.titleLarge) }
-            item { Text("At safe rest stops, review warning lights and visible signs of vehicle trouble. Never handle the phone while driving.") }
-            item { OutlinedButton(onClick = restStop, modifier = Modifier.fillMaxWidth()) { Text("Review rest-stop checks") } }
-            item { Button(onClick = { confirmEnd = true }, modifier = Modifier.fillMaxWidth()) { Text("End journey preview") } }
-        }
-        item { Text("Completed journeys", style = MaterialTheme.typography.titleLarge) }
-        if (completed.isEmpty()) item { Text("No completed journeys yet.") }
-        items(completed, key = { it.id }) { record ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(record.destination, style = MaterialTheme.typography.titleMedium)
-                    Text("Started: " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(record.startedAt)))
-                    Text("Ended: " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(record.endedAt)))
-                    Text("Recorded locally; arrival not independently verified.")
-                }
-            }
-        }
-    }
-    if (confirmEnd) AlertDialog(onDismissRequest = { confirmEnd = false }, title = { Text("End this journey?") },
-        text = { Text("Record the end of your local journey. This does not verify arrival or notify anyone.") },
-        confirmButton = { TextButton(onClick = { confirmEnd = false; end() }) { Text("End journey") } },
-        dismissButton = { TextButton(onClick = { confirmEnd = false }) { Text("Cancel") } })
-}
-@Composable
 private fun JourneyPreparation(back: () -> Unit) = Body {
     item { Text("Prepare before departure", style = MaterialTheme.typography.headlineSmall) }
     item { Text("Review your owner's manual, fuel or charge, tyre condition, warning lights and required professional maintenance.") }
@@ -355,7 +320,7 @@ private fun RestStop(inspect: () -> Unit) = Body {
     item { Button(onClick = inspect, modifier = Modifier.fillMaxWidth()) { Text("Open safety inspection") } }
 }
 @Composable
-private fun Rescue(contacts: () -> Unit) {
+private fun Rescue(contacts: (() -> Unit)?) {
     val context = LocalContext.current
     var confirmNumber by rememberSaveable { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf(false) }
@@ -366,7 +331,7 @@ private fun Rescue(contacts: () -> Unit) {
         item { ActionCard("1033 • National highways", "For applicable national highway assistance in India. Availability depends on location and network.", "Open 1033 dialer") { confirmNumber = "1033" } }
         item { Text("No network? Calls and messages may be unavailable. Do not assume help has been notified. Use safe alternatives or seek nearby assistance when possible.") }
         item { EmergencyLocation() }
-        item { ActionCard("Trusted contacts", "Open a saved contact dialer manually. No automated alerts.", "Manage trusted contacts", contacts) }
+        if (contacts != null) item { ActionCard("Trusted contacts", "Open a saved contact dialer manually. No automated alerts.", "Manage trusted contacts", contacts) }
         item { Text("Automated dispatch is not implemented. Sharing is user-controlled.") }
         item { Text("Overheating or steam: stop safely, switch off the engine, follow the manufacturer manual and seek assistance. Never open a hot coolant cap.") }
         item { Text("Tyre or brake concern: stop safely and arrange professional assistance; do not rely on a visual check to continue.") }

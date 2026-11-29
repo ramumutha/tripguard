@@ -25,14 +25,30 @@ data class VehicleRow(@PrimaryKey val id: String, val name: String, val kind: St
 data class InspectionRow(@PrimaryKey(autoGenerate = true) val id: Long = 0, val vehicle: String,
     val finding: String, val completed: Int, val total: Int, val recordedAt: Long)
 @Entity(tableName = "journeys")
-data class JourneyRow(@PrimaryKey val slot: Int = 1, val destination: String, val startedAt: Long)
+data class JourneyRow(@PrimaryKey val slot: Int = 1, val destination: String, val startedAt: Long,
+    @ColumnInfo(defaultValue = "''") val origin: String = "",
+    @ColumnInfo(defaultValue = "''") val stops: String = "",
+    @ColumnInfo(defaultValue = "''") val vehicleId: String = "",
+    @ColumnInfo(defaultValue = "''") val vehicleName: String = "",
+    @ColumnInfo(defaultValue = "''") val departure: String = "",
+    @ColumnInfo(defaultValue = "''") val terrain: String = "",
+    @ColumnInfo(defaultValue = "''") val distanceKm: String = "",
+    @ColumnInfo(defaultValue = "''") val routePreference: String = "")
 
 @Entity(tableName = "trusted_contacts")
 data class TrustedContactRow(@PrimaryKey val id: String, val name: String, val phone: String)
 
 @Entity(tableName = "completed_journeys")
 data class CompletedJourneyRow(@PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val destination: String, val startedAt: Long, val endedAt: Long)
+    val destination: String, val startedAt: Long, val endedAt: Long,
+    @ColumnInfo(defaultValue = "''") val origin: String = "",
+    @ColumnInfo(defaultValue = "''") val stops: String = "",
+    @ColumnInfo(defaultValue = "''") val vehicleId: String = "",
+    @ColumnInfo(defaultValue = "''") val vehicleName: String = "",
+    @ColumnInfo(defaultValue = "''") val departure: String = "",
+    @ColumnInfo(defaultValue = "''") val terrain: String = "",
+    @ColumnInfo(defaultValue = "''") val distanceKm: String = "",
+    @ColumnInfo(defaultValue = "''") val routePreference: String = "")
 
 @Dao
 abstract class LocalDao {
@@ -54,7 +70,7 @@ abstract class LocalDao {
     @Query("DELETE FROM completed_journeys") protected abstract suspend fun clearCompletedJourneys()
     @Transaction open suspend fun end(endedAt: Long) {
         val active = activeJourney() ?: return
-        archive(CompletedJourneyRow(destination = active.destination, startedAt = active.startedAt, endedAt = endedAt))
+        archive(CompletedJourneyRow(destination = active.destination, startedAt = active.startedAt, endedAt = endedAt, origin = active.origin, stops = active.stops, vehicleId = active.vehicleId, vehicleName = active.vehicleName, departure = active.departure, terrain = active.terrain, distanceKm = active.distanceKm, routePreference = active.routePreference))
         clearActiveJourney()
     }
     @Query("DELETE FROM vehicles") protected abstract suspend fun clearVehicles()
@@ -68,7 +84,7 @@ abstract class LocalDao {
     }
 }
 
-@Database(entities = [VehicleRow::class, InspectionRow::class, JourneyRow::class, TrustedContactRow::class, CompletedJourneyRow::class], version = 3, exportSchema = true)
+@Database(entities = [VehicleRow::class, InspectionRow::class, JourneyRow::class, TrustedContactRow::class, CompletedJourneyRow::class], version = 4, exportSchema = true)
 abstract class LocalDatabase : RoomDatabase() {
     abstract fun dao(): LocalDao
     companion object {
@@ -92,10 +108,30 @@ abstract class LocalDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE vehicles ADD COLUMN `serviceNotes` TEXT NOT NULL DEFAULT ''")
             }
         }
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE journeys ADD COLUMN `origin` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE journeys ADD COLUMN `stops` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE journeys ADD COLUMN `vehicleId` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE journeys ADD COLUMN `vehicleName` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE journeys ADD COLUMN `departure` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE journeys ADD COLUMN `terrain` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE journeys ADD COLUMN `distanceKm` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE journeys ADD COLUMN `routePreference` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE completed_journeys ADD COLUMN `origin` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE completed_journeys ADD COLUMN `stops` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE completed_journeys ADD COLUMN `vehicleId` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE completed_journeys ADD COLUMN `vehicleName` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE completed_journeys ADD COLUMN `departure` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE completed_journeys ADD COLUMN `terrain` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE completed_journeys ADD COLUMN `distanceKm` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE completed_journeys ADD COLUMN `routePreference` TEXT NOT NULL DEFAULT ''")
+            }
+        }
         @Volatile private var instance: LocalDatabase? = null
         fun get(context: Context): LocalDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, LocalDatabase::class.java,
-                "tripguard-local.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
+                "tripguard-local.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
         }
     }
 }
