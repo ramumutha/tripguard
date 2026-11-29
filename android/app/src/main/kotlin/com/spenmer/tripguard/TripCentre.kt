@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 
 @Composable
-internal fun TripCentre(plans:List<PlannedTripRow>,active:JourneyRow?,completed:List<CompletedJourneyRow>,vehicles:List<VehicleRow>,busy:Boolean,newTrip:()->Unit,begin:(PlannedTripRow)->Unit,delete:(String)->Unit,end:()->Unit,inspect:(String?,String,String)->Unit,evidence:(String)->Unit,sos:()->Unit,offline:(String)->Unit) {
+internal fun TripCentre(plans:List<PlannedTripRow>,active:JourneyRow?,completed:List<CompletedJourneyRow>,vehicles:List<VehicleRow>,busy:Boolean,newTrip:()->Unit,begin:(PlannedTripRow)->Unit,delete:(String)->Unit,end:()->Unit,inspect:(String?,String,String)->Unit,evidence:(String)->Unit,sos:()->Unit,offline:(String)->Unit,obd:(String)->Unit) {
     var filter by rememberSaveable{mutableStateOf("All")}
     var pendingStart by remember{mutableStateOf<PlannedTripRow?>(null)}
     var pendingDelete by remember{mutableStateOf<PlannedTripRow?>(null)}
@@ -24,8 +24,8 @@ internal fun TripCentre(plans:List<PlannedTripRow>,active:JourneyRow?,completed:
             if(active==null)item{Text("No active trip",style=MaterialTheme.typography.bodySmall)}
             else item{TripPanel{
                 Text(active.destination,style=MaterialTheme.typography.headlineSmall);Text(active.origin+" → "+active.destination);Text(active.vehicleName)
-                Text("Vehicle telemetry · Not connected",color=MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Speed, coolant temperature, diagnostic codes and other supported measurements will appear only with a qualified device.")
+                Text("Vehicle diagnostics · Stationary snapshot",color=MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick={obd(active.tripId)},enabled=active.tripId.isNotBlank()){Text("Read OBD at rest stop")}
                 Text("Navigation and route facilities unavailable in this build.")
                 TextButton(onClick={inspect(active.vehicleId.takeIf{it.isNotBlank()},active.tripId,"DURING")}){Text("Rest-stop vehicle check")}
                 TextButton(onClick={evidence(active.tripId)}){Text("Trip evidence")}
@@ -44,6 +44,7 @@ internal fun TripCentre(plans:List<PlannedTripRow>,active:JourneyRow?,completed:
                 Text("Vehicle / passenger travel insurance: review coverage independently. No booking or quote connected.")
                 TextButton(onClick={inspect(plan.vehicleId,plan.id,"BEFORE")},enabled=vehicles.any{it.id==plan.vehicleId}){Text("Pre-trip vehicle check")}
                 TextButton(onClick={evidence(plan.id)}){Text("Preparation evidence")}
+                TextButton(onClick={obd(plan.id)}){Text("Read pre-trip OBD snapshot")}
                 TextButton(onClick={offline(plan.id)}){Text("Review offline safety")}
                 Button(onClick={pendingStart=plan},enabled=active==null&&!busy&&vehicles.any{it.id==plan.vehicleId},modifier=Modifier.fillMaxWidth()){Text("Start trip")}
                 TextButton(onClick={pendingDelete=plan},enabled=!busy){Text("Remove plan")}
@@ -67,7 +68,7 @@ internal fun TripCentre(plans:List<PlannedTripRow>,active:JourneyRow?,completed:
 @Composable
 private fun TripPanel(content:@Composable ColumnScope.()->Unit){OutlinedCard(Modifier.fillMaxWidth(),colors=CardDefaults.outlinedCardColors(containerColor=Color.White)){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)}}
 @Composable
-internal fun TripEvidence(tripId:String,history:List<InspectionPreview>,events:List<TripEventRow>){
+internal fun TripEvidence(tripId:String,history:List<InspectionPreview>,events:List<TripEventRow>,samples:List<TelemetryRow>){
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         item{Text("Trip evidence",style=MaterialTheme.typography.headlineSmall);Text("Local observations, not certified diagnostics.")}
         if(tripId.isBlank())item{Text("Legacy trip has no unique evidence link.")}
@@ -79,7 +80,8 @@ internal fun TripEvidence(tripId:String,history:List<InspectionPreview>,events:L
         }
         item{Text("Trip activity and guidance",style=MaterialTheme.typography.titleMedium)}
         items(events,key={it.id}){event->TripPanel{Text(event.kind.replace('_',' '),style=MaterialTheme.typography.titleMedium);Text(event.phase+" · "+event.source);Text(event.detail);Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(event.recordedAt)))}}
-        item{TripPanel{Text("OBD evidence");Text("No qualified device connected. No telemetry samples recorded.")}}
+        item{Text("Recorded OBD snapshots",style=MaterialTheme.typography.titleMedium);Text(if(samples.isEmpty())"No telemetry samples recorded." else "Historical measurements · user-selected adapter, compatibility not independently verified.")}
+        items(samples,key={it.id}){sample->TripPanel{Text(sample.metric.replace('_',' '),style=MaterialTheme.typography.titleMedium);Text("${sample.value} ${sample.unit}");Text(sample.phase+" · "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(sample.recordedAt)));Text("Historical reading, not live data.",style=MaterialTheme.typography.bodySmall)}}
     }
 }
 @Composable

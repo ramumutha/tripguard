@@ -55,7 +55,7 @@ class LocalStoreTest {
                 old.version = 1
             } finally { old.close() }
             withDatabase(Room.databaseBuilder(context, LocalDatabase::class.java, name)
-                .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3, LocalDatabase.MIGRATION_3_4, LocalDatabase.MIGRATION_4_5, LocalDatabase.MIGRATION_5_6).build()) { db ->
+                .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3, LocalDatabase.MIGRATION_3_4, LocalDatabase.MIGRATION_4_5, LocalDatabase.MIGRATION_5_6, LocalDatabase.MIGRATION_6_7).build()) { db ->
                 val dao = db.dao()
                 assertEquals("Existing car", dao.vehicles().first().single().name)
                 assertEquals("", dao.vehicles().first().single().registration)
@@ -78,6 +78,38 @@ class LocalStoreTest {
         Unit
     }
 
+    @Test fun telemetryPersistsAcrossTripArchive() = runBlocking {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        withDatabase(Room.inMemoryDatabaseBuilder(context,LocalDatabase::class.java).build()){db->
+            val dao=db.dao()
+            val plan=PlannedTripRow("obd-trip","Origin","Destination","v1","Test car","","","Mixed","","No preference")
+            dao.savePlanWithEvidence(plan,10)
+            val sample=TelemetryRow(tripId=plan.id,vehicleId="v1",phase="BEFORE",metric="SPEED",value=0.0,unit="km/h",recordedAt=20,source="OBD_SPP_UNVERIFIED")
+            dao.recordTelemetry(listOf(sample))
+            dao.beginPlan(plan,30)
+            dao.recordTelemetry(listOf(sample.copy(phase="DURING",recordedAt=40)))
+            dao.end(50)
+            assertEquals(2,dao.telemetry(plan.id).first().size)
+            assertEquals(2,dao.tripEvents(plan.id).first().count{it.kind=="OBD_SNAPSHOT"})
+            assertTrue(runCatching{dao.recordTelemetry(listOf(sample.copy(phase="DURING")))}.isFailure)
+            dao.clearAll()
+            assertTrue(dao.telemetry(plan.id).first().isEmpty())
+        }
+        Unit
+    }
+    @Test fun telemetryRejectsWrongVehicleAndInvalidValues() = runBlocking {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        withDatabase(Room.inMemoryDatabaseBuilder(context,LocalDatabase::class.java).build()){db->
+            val dao=db.dao()
+            val plan=PlannedTripRow("obd-trip","Origin","Destination","v1","Test car","","","Mixed","","No preference")
+            dao.savePlanWithEvidence(plan,10)
+            val sample=TelemetryRow(tripId=plan.id,vehicleId="v1",phase="BEFORE",metric="SPEED",value=0.0,unit="km/h",recordedAt=20,source="OBD_SPP_UNVERIFIED")
+            assertTrue(runCatching{dao.recordTelemetry(listOf(sample.copy(vehicleId="v2")))}.isFailure)
+            assertTrue(runCatching{dao.recordTelemetry(listOf(sample.copy(value=Double.NaN)))}.isFailure)
+            assertTrue(dao.telemetry(plan.id).first().isEmpty())
+        }
+        Unit
+    }
     @Test fun tripEventsSurviveArchiveAndClear() = runBlocking {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         withDatabase(Room.inMemoryDatabaseBuilder(context,LocalDatabase::class.java).build()){db->

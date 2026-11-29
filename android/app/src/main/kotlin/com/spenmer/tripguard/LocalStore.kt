@@ -67,6 +67,10 @@ data class PlannedTripRow(@PrimaryKey val id: String, val origin: String, val de
 data class TripEventRow(@PrimaryKey(autoGenerate=true) val id:Long=0,val tripId:String,val vehicleId:String,
     val phase:String,val kind:String,val source:String,val recordedAt:Long,val detail:String)
 
+@Entity(tableName="telemetry_samples", indices=[Index(value=["tripId","recordedAt"])])
+data class TelemetryRow(@PrimaryKey(autoGenerate=true) val id:Long=0,val tripId:String,val vehicleId:String,
+    val phase:String,val metric:String,val value:Double,val unit:String,val recordedAt:Long,val source:String)
+
 @Dao
 abstract class LocalDao {
     @Query("SELECT * FROM planned_trips ORDER BY departure, id") abstract fun plannedTrips(): Flow<List<PlannedTripRow>>
@@ -75,6 +79,22 @@ abstract class LocalDao {
     @Insert protected abstract suspend fun appendEvent(event:TripEventRow)
     @Query("SELECT * FROM planned_trips WHERE id = :id") protected abstract suspend fun planById(id:String):PlannedTripRow?
     @Query("DELETE FROM trip_events") protected abstract suspend fun clearEvents()
+    @Query("SELECT * FROM telemetry_samples WHERE tripId=:tripId ORDER BY recordedAt DESC,id DESC") abstract fun telemetry(tripId:String):Flow<List<TelemetryRow>>
+    @Insert protected abstract suspend fun insertTelemetry(rows:List<TelemetryRow>)
+    @Query("DELETE FROM telemetry_samples") protected abstract suspend fun clearTelemetry()
+    @Transaction open suspend fun recordTelemetry(rows:List<TelemetryRow>) {
+        if(rows.isEmpty())return
+        val first=rows.first()
+        val expected=when(first.phase){
+            "BEFORE" -> planById(first.tripId)?.vehicleId
+            "DURING" -> activeJourney()?.takeIf{it.tripId==first.tripId}?.vehicleId
+            else -> null
+        }
+        check(expected!=null && expected==first.vehicleId && first.tripId.isNotBlank())
+        check(rows.all{it.tripId==first.tripId && it.vehicleId==first.vehicleId && it.phase==first.phase && it.recordedAt>0 && it.value.isFinite() && it.source=="OBD_SPP_UNVERIFIED" && ReadMetric.entries.any{metric->metric.name==it.metric && metric.unit==it.unit}})
+        insertTelemetry(rows)
+        appendEvent(TripEventRow(tripId=first.tripId,vehicleId=first.vehicleId,phase=first.phase,kind="OBD_SNAPSHOT",source=first.source,recordedAt=first.recordedAt,detail="Received "+rows.size+" decoded readings from user-selected adapter. Vehicle identity and adapter compatibility not independently verified."))
+    }
     @Transaction open suspend fun savePlanWithEvidence(row:PlannedTripRow,now:Long) {
         savePlan(row)
         appendEvent(TripEventRow(tripId=row.id,vehicleId=row.vehicleId,phase="BEFORE",kind="PLAN_SAVED",source="APP",recordedAt=now,detail="Trip plan saved locally."))
@@ -136,10 +156,11 @@ abstract class LocalDao {
         clearCompletedJourneys()
         clearPlans()
         clearEvents()
+        clearTelemetry()
     }
 }
 
-@Database(entities = [VehicleRow::class, InspectionRow::class, JourneyRow::class, TrustedContactRow::class, CompletedJourneyRow::class, PlannedTripRow::class, TripEventRow::class], version = 6, exportSchema = true)
+@Database(entities = [VehicleRow::class, InspectionRow::class, JourneyRow::class, TrustedContactRow::class, CompletedJourneyRow::class, PlannedTripRow::class, TripEventRow::class, TelemetryRow::class], version = 7, exportSchema = true)
 abstract class LocalDatabase : RoomDatabase() {
     abstract fun dao(): LocalDao
     companion object {
@@ -199,10 +220,16 @@ abstract class LocalDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_trip_events_tripId_recordedAt ON trip_events (tripId, recordedAt)")
             }
         }
+        val MIGRATION_6_7 = object : Migration(6,7) {
+            override fun migrate(db:SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS telemetry_samples (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, tripId TEXT NOT NULL, vehicleId TEXT NOT NULL, phase TEXT NOT NULL, metric TEXT NOT NULL, value REAL NOT NULL, unit TEXT NOT NULL, recordedAt INTEGER NOT NULL, source TEXT NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_telemetry_samples_tripId_recordedAt ON telemetry_samples (tripId, recordedAt)")
+            }
+        }
         @Volatile private var instance: LocalDatabase? = null
         fun get(context: Context): LocalDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, LocalDatabase::class.java,
-                "tripguard-local.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { instance = it }
+                "tripguard-local.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { instance = it }
         }
     }
 }
