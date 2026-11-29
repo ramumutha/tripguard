@@ -67,3 +67,6 @@ Operator receipt 04427742a1cbaa2d972b4cbe5a8a7e1549faf247: Gradle exit 0, 14m01s
 
 ## Consumer UX runtime recovery — 2026-11-29
 Operator confirms cold restart of existing AVD without data wipe, boot completed, Activity Manager service restored, MainActivity cold launch Status ok (8169 ms), TRIPGUARD_RUNTIME=PASS on candidate 04427742a1cbaa2d972b4cbe5a8a7e1549faf247. Preserve prior 23/23 regression receipt; no rebuild required. Root cause of previous Android system failure remains unconfirmed. Manual visual acceptance pending. No CI/main merge.
+
+## V3 trip-first candidate
+Stitch-inspired indigo theme, compact shapes and Home, vehicle status, separate Explore accessories and subscription preview; default selection in Profile. Trips hub filters All/Planned/Active/Past; persisted planned trips, explicit start/archive, preparation/active inspection associations with stable vehicle/trip IDs and timestamped summary evidence. Room v5 non-destructive migration; legacy unlinked evidence not assigned by name. No actual OBD samples, AI, navigation, offline map pack, bookings or paid activation. Draft planner retained when adding vehicle via SaveableStateHolder. 8 JVM + 16 instrumentation authored, candidate unbuilt/unverified. Prior 23/23 PASS retained. No CI/main merge.

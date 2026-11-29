@@ -12,11 +12,12 @@ import java.time.LocalDate
 
 @Composable
 internal fun JourneyPlanner(vehicles: List<VehicleRow>, defaultVehicleId: String?, active: JourneyRow?, completed: List<CompletedJourneyRow>, busy: Boolean,
-    start: (JourneyRow) -> Unit, end: () -> Unit, addVehicle: () -> Unit, inspect: (String?) -> Unit) {
+    start: (JourneyRow) -> Unit, end: () -> Unit, addVehicle: () -> Unit, inspect: (String?) -> Unit, planId: String, savePlan: (PlannedTripRow) -> Unit) {
     var origin by rememberSaveable { mutableStateOf("") }
     var destination by rememberSaveable { mutableStateOf("") }
     var stops by rememberSaveable { mutableStateOf("") }
     var vehicleId by rememberSaveable { mutableStateOf(defaultVehicleId.orEmpty()) }
+    LaunchedEffect(vehicles) { if (vehicleId.isBlank() && vehicles.size == 1) vehicleId=vehicles.single().id }
     var departure by rememberSaveable { mutableStateOf("") }
     var terrain by rememberSaveable { mutableStateOf("City / highway") }
     var distance by rememberSaveable { mutableStateOf("") }
@@ -34,7 +35,7 @@ internal fun JourneyPlanner(vehicles: List<VehicleRow>, defaultVehicleId: String
             item { Text("Plan a journey", style=MaterialTheme.typography.headlineSmall); Text("Prepare your vehicle and route before you leave.") }
             item { Text("Vehicle", style=MaterialTheme.typography.titleMedium)
                 if (vehicles.isEmpty()) TextButton(onClick=addVehicle) { Text("Add a vehicle") }
-                else TripChoice(vehicle?.name ?: "Select vehicle", vehicles.map { it.id to it.name }) { vehicleId=it; review=false }
+                else { TripChoice(vehicle?.name ?: "Select vehicle", vehicles.map { it.id to it.name }) { vehicleId=it; review=false }; TextButton(onClick=addVehicle){Text("Register another vehicle")} }
             }
             item { TripField("Origin", origin, { origin=it; review=false }) }
             item { TripField("Destination", destination, { destination=it; review=false }) }
@@ -81,10 +82,10 @@ internal fun JourneyPlanner(vehicles: List<VehicleRow>, defaultVehicleId: String
             if(stops.isNotBlank()) Text("Stops: "+stops)
             if(departure.isNotBlank()) Text("Departure: "+departure)
             if(distance.isNotBlank()) Text("Estimated distance: "+distance+" km")
-            Text("Prepare fuel or charge, rest stops and essential contacts. Complete applicable stationary checks. This is not a verified route or safety assessment.")
+            Text("Before departure: vehicle checks, fuel or charging, rest stops, emergency contacts and offline guidance. Review vehicle and passenger insurance separately; no policy or booking is issued here.")
             TextButton(onClick={review=false; inspect(vehicle.id)}) { Text("Open vehicle inspection") }
         }},
-        confirmButton={TextButton(onClick={review=false; start(JourneyRow(destination=destination.trim(),startedAt=0,origin=origin.trim(),stops=stops.trim(),vehicleId=vehicle.id,vehicleName=vehicle.name,departure=departure,terrain=terrain,distanceKm=distance,routePreference=preference))},enabled=!busy) { Text("Start local journey") }},
+        confirmButton={TextButton(onClick={review=false; savePlan(PlannedTripRow(planId,origin.trim(),destination.trim(),vehicle.id,vehicle.name,departure,stops.trim(),terrain,distance,preference))},enabled=!busy) { Text("Save planned trip") }},
         dismissButton={TextButton(onClick={review=false}) { Text("Edit plan") }})
     if(confirmEnd && active!=null) AlertDialog(onDismissRequest={confirmEnd=false},title={Text("End this journey?")},text={Text("Record the end locally. No arrival verification or notification.")},confirmButton={TextButton(onClick={confirmEnd=false;end()}) {Text("End journey")}},dismissButton={TextButton(onClick={confirmEnd=false}){Text("Cancel")}})
 }

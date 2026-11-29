@@ -23,7 +23,10 @@ data class VehicleRow(@PrimaryKey val id: String, val name: String, val kind: St
 }
 @Entity(tableName = "inspections")
 data class InspectionRow(@PrimaryKey(autoGenerate = true) val id: Long = 0, val vehicle: String,
-    val finding: String, val completed: Int, val total: Int, val recordedAt: Long)
+    val finding: String, val completed: Int, val total: Int, val recordedAt: Long,
+    @ColumnInfo(defaultValue = "''") val vehicleId: String = "",
+    @ColumnInfo(defaultValue = "''") val tripId: String = "",
+    @ColumnInfo(defaultValue = "''") val phase: String = "")
 @Entity(tableName = "journeys")
 data class JourneyRow(@PrimaryKey val slot: Int = 1, val destination: String, val startedAt: Long,
     @ColumnInfo(defaultValue = "''") val origin: String = "",
@@ -33,7 +36,8 @@ data class JourneyRow(@PrimaryKey val slot: Int = 1, val destination: String, va
     @ColumnInfo(defaultValue = "''") val departure: String = "",
     @ColumnInfo(defaultValue = "''") val terrain: String = "",
     @ColumnInfo(defaultValue = "''") val distanceKm: String = "",
-    @ColumnInfo(defaultValue = "''") val routePreference: String = "")
+    @ColumnInfo(defaultValue = "''") val routePreference: String = "",
+    @ColumnInfo(defaultValue = "''") val tripId: String = "")
 
 @Entity(tableName = "trusted_contacts")
 data class TrustedContactRow(@PrimaryKey val id: String, val name: String, val phone: String)
@@ -48,10 +52,27 @@ data class CompletedJourneyRow(@PrimaryKey(autoGenerate = true) val id: Long = 0
     @ColumnInfo(defaultValue = "''") val departure: String = "",
     @ColumnInfo(defaultValue = "''") val terrain: String = "",
     @ColumnInfo(defaultValue = "''") val distanceKm: String = "",
-    @ColumnInfo(defaultValue = "''") val routePreference: String = "")
+    @ColumnInfo(defaultValue = "''") val routePreference: String = "",
+    @ColumnInfo(defaultValue = "''") val tripId: String = "")
 
+@Entity(tableName = "planned_trips")
+data class PlannedTripRow(@PrimaryKey val id: String, val origin: String, val destination: String,
+    val vehicleId: String, val vehicleName: String, val departure: String, val stops: String,
+    val terrain: String, val distanceKm: String, val routePreference: String) {
+    fun active(startedAt: Long) = JourneyRow(destination=destination, startedAt=startedAt, origin=origin,
+        stops=stops, vehicleId=vehicleId, vehicleName=vehicleName, departure=departure,
+        terrain=terrain, distanceKm=distanceKm, routePreference=routePreference, tripId=id)
+}
 @Dao
 abstract class LocalDao {
+    @Query("SELECT * FROM planned_trips ORDER BY departure, id") abstract fun plannedTrips(): Flow<List<PlannedTripRow>>
+    @Upsert abstract suspend fun savePlan(row: PlannedTripRow)
+    @Query("DELETE FROM planned_trips WHERE id = :id") abstract suspend fun deletePlan(id: String)
+    @Query("DELETE FROM planned_trips") protected abstract suspend fun clearPlans()
+    @Transaction open suspend fun beginPlan(row: PlannedTripRow, startedAt: Long) {
+        check(start(row.active(startedAt)) != -1L)
+        deletePlan(row.id)
+    }
     @Query("SELECT * FROM vehicles ORDER BY name, id") abstract fun vehicles(): Flow<List<VehicleRow>>
     @Query("SELECT * FROM inspections ORDER BY id") abstract fun inspections(): Flow<List<InspectionRow>>
     @Query("SELECT * FROM journeys WHERE slot = 1") abstract fun journey(): Flow<JourneyRow?>
@@ -70,7 +91,7 @@ abstract class LocalDao {
     @Query("DELETE FROM completed_journeys") protected abstract suspend fun clearCompletedJourneys()
     @Transaction open suspend fun end(endedAt: Long) {
         val active = activeJourney() ?: return
-        archive(CompletedJourneyRow(destination = active.destination, startedAt = active.startedAt, endedAt = endedAt, origin = active.origin, stops = active.stops, vehicleId = active.vehicleId, vehicleName = active.vehicleName, departure = active.departure, terrain = active.terrain, distanceKm = active.distanceKm, routePreference = active.routePreference))
+        archive(CompletedJourneyRow(destination = active.destination, startedAt = active.startedAt, endedAt = endedAt, origin = active.origin, stops = active.stops, vehicleId = active.vehicleId, vehicleName = active.vehicleName, departure = active.departure, terrain = active.terrain, distanceKm = active.distanceKm, routePreference = active.routePreference, tripId = active.tripId))
         clearActiveJourney()
     }
     @Query("DELETE FROM vehicles") protected abstract suspend fun clearVehicles()
@@ -81,10 +102,11 @@ abstract class LocalDao {
         clearActiveJourney()
         clearContacts()
         clearCompletedJourneys()
+        clearPlans()
     }
 }
 
-@Database(entities = [VehicleRow::class, InspectionRow::class, JourneyRow::class, TrustedContactRow::class, CompletedJourneyRow::class], version = 4, exportSchema = true)
+@Database(entities = [VehicleRow::class, InspectionRow::class, JourneyRow::class, TrustedContactRow::class, CompletedJourneyRow::class, PlannedTripRow::class], version = 5, exportSchema = true)
 abstract class LocalDatabase : RoomDatabase() {
     abstract fun dao(): LocalDao
     companion object {
@@ -128,10 +150,20 @@ abstract class LocalDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE completed_journeys ADD COLUMN `routePreference` TEXT NOT NULL DEFAULT ''")
             }
         }
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE inspections ADD COLUMN vehicleId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE inspections ADD COLUMN tripId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE inspections ADD COLUMN phase TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE journeys ADD COLUMN tripId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE completed_journeys ADD COLUMN tripId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("CREATE TABLE IF NOT EXISTS planned_trips (id TEXT NOT NULL PRIMARY KEY, origin TEXT NOT NULL, destination TEXT NOT NULL, vehicleId TEXT NOT NULL, vehicleName TEXT NOT NULL, departure TEXT NOT NULL, stops TEXT NOT NULL, terrain TEXT NOT NULL, distanceKm TEXT NOT NULL, routePreference TEXT NOT NULL)")
+            }
+        }
         @Volatile private var instance: LocalDatabase? = null
         fun get(context: Context): LocalDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, LocalDatabase::class.java,
-                "tripguard-local.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
+                "tripguard-local.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
         }
     }
 }

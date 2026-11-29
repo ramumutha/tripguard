@@ -55,7 +55,7 @@ class LocalStoreTest {
                 old.version = 1
             } finally { old.close() }
             withDatabase(Room.databaseBuilder(context, LocalDatabase::class.java, name)
-                .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3, LocalDatabase.MIGRATION_3_4).build()) { db ->
+                .addMigrations(LocalDatabase.MIGRATION_1_2, LocalDatabase.MIGRATION_2_3, LocalDatabase.MIGRATION_3_4, LocalDatabase.MIGRATION_4_5).build()) { db ->
                 val dao = db.dao()
                 assertEquals("Existing car", dao.vehicles().first().single().name)
                 assertEquals("", dao.vehicles().first().single().registration)
@@ -78,6 +78,25 @@ class LocalStoreTest {
         Unit
     }
 
+    @Test fun plannedTripAndEvidenceKeepStableIdentity() = runBlocking {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        withDatabase(Room.inMemoryDatabaseBuilder(context,LocalDatabase::class.java).build()){db->
+            val dao=db.dao()
+            val p=PlannedTripRow("trip-1","Origin","Destination","vehicle-1","Test car","","","Mixed","","No preference")
+            dao.savePlan(p)
+            assertEquals(p,dao.plannedTrips().first().single())
+            dao.record(InspectionRow(vehicle="Test car",finding="UNABLE_TO_ASSESS",completed=0,total=6,recordedAt=10,vehicleId="vehicle-1",tripId=p.id,phase="BEFORE"))
+            dao.beginPlan(p,20)
+            assertTrue(dao.plannedTrips().first().isEmpty())
+            assertEquals(p.id,dao.journey().first()?.tripId)
+            dao.end(30)
+            assertEquals(p.id,dao.completedJourneys().first().single().tripId)
+            assertEquals(p.id,dao.inspections().first().single().tripId)
+            dao.clearAll()
+            assertTrue(dao.plannedTrips().first().isEmpty())
+        }
+        Unit
+    }
     @Test fun journeyPlanIsArchivedWithDetails() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         withDatabase(Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java).build()) { db ->

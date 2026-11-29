@@ -41,7 +41,7 @@ internal fun LoginPreview(continueLocal: () -> Unit) {
                 Box(contentAlignment = Alignment.Center) {
                     Canvas(Modifier.size(42.dp)) {
                         val u = size.width / 48f
-                        val shield = Path().apply { moveTo(24*u,2*u); lineTo(43*u,10*u); lineTo(43*u,24*u); quadraticBezierTo(43*u,36*u,24*u,46*u); quadraticBezierTo(5*u,36*u,5*u,24*u); lineTo(5*u,10*u); close() }
+                        val shield = Path().apply { moveTo(24*u,2*u); lineTo(43*u,10*u); lineTo(43*u,24*u); quadraticTo(43*u,36*u,24*u,46*u); quadraticTo(5*u,36*u,5*u,24*u); lineTo(5*u,10*u); close() }
                         drawPath(shield, Color.White, style = Stroke(2.5f*u))
                         drawLine(Color.White, Offset(15*u,33*u), Offset(21*u,13*u), 2.5f*u)
                         drawLine(Color.White, Offset(33*u,33*u), Offset(27*u,13*u), 2.5f*u)
@@ -111,7 +111,7 @@ private fun SocialTile(provider: String, action: () -> Unit) {
                     Box(contentAlignment=Alignment.Center) { Text("f", color=Color.White, style=MaterialTheme.typography.titleLarge) }
                 }
                 else -> Canvas(Modifier.size(25.dp)) {
-                    val w=size.width; val ink=Color(0xFF2563EB)
+                    val w=size.width; val ink=Color(0xFF4F46E5)
                     drawRect(ink, Offset(w*.08f,w*.22f), Size(w*.84f,w*.58f), style=Stroke(w*.07f))
                     drawLine(ink, Offset(w*.08f,w*.22f), Offset(w*.5f,w*.55f), w*.07f)
                     drawLine(ink, Offset(w*.5f,w*.55f), Offset(w*.92f,w*.22f), w*.07f)

@@ -1,0 +1,84 @@
+package com.spenmer.tripguard
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+
+@Composable
+internal fun TripCentre(plans:List<PlannedTripRow>,active:JourneyRow?,completed:List<CompletedJourneyRow>,vehicles:List<VehicleRow>,busy:Boolean,newTrip:()->Unit,begin:(PlannedTripRow)->Unit,delete:(String)->Unit,end:()->Unit,inspect:(String?,String,String)->Unit,evidence:(String)->Unit,sos:()->Unit) {
+    var filter by rememberSaveable{mutableStateOf("All")}
+    var pendingStart by remember{mutableStateOf<PlannedTripRow?>(null)}
+    var pendingDelete by remember{mutableStateOf<PlannedTripRow?>(null)}
+    var confirmEnd by remember{mutableStateOf(false)}
+    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        item{Row{Text("My trips",style=MaterialTheme.typography.headlineSmall,modifier=Modifier.weight(1f));Button(onClick=newTrip){Text("+ New trip")}}}
+        item{Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("All","Planned","Active","Past").forEach{value->FilterChip(selected=filter==value,onClick={filter=value},label={Text(value)},modifier=Modifier.weight(1f))}}}
+        if(filter=="All"||filter=="Active"){
+            item{Text("Current trip",style=MaterialTheme.typography.titleMedium)}
+            if(active==null)item{Text("No active trip",style=MaterialTheme.typography.bodySmall)}
+            else item{TripPanel{
+                Text(active.destination,style=MaterialTheme.typography.headlineSmall);Text(active.origin+" → "+active.destination);Text(active.vehicleName)
+                Text("Vehicle telemetry · Not connected",color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Speed, coolant temperature, diagnostic codes and other supported measurements will appear only with a qualified device.")
+                Text("Navigation and route facilities unavailable in this build.")
+                TextButton(onClick={inspect(active.vehicleId.takeIf{it.isNotBlank()},active.tripId,"DURING")}){Text("Rest-stop vehicle check")}
+                TextButton(onClick={evidence(active.tripId)}){Text("Trip evidence")}
+                TextButton(onClick=sos){Text("Roadside assistance")}
+                Button(onClick={confirmEnd=true},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("End trip")}
+            }}
+        }
+        if(filter=="All"||filter=="Planned"){
+            item{Text("Planned trips",style=MaterialTheme.typography.titleMedium)}
+            if(plans.isEmpty())item{Text("No trips planned yet.")}
+            items(plans,key={it.id}){plan->TripPanel{
+                Text(plan.destination,style=MaterialTheme.typography.titleLarge);Text(plan.origin+" → "+plan.destination);Text(plan.vehicleName+" · "+plan.departure.ifBlank{"Date not set"})
+                Text("Preparation",style=MaterialTheme.typography.titleMedium)
+                Text("Check vehicle, documents, route precautions, rest stops, fuel or charging and emergency contacts.")
+                Text("Vehicle / passenger travel insurance: review coverage independently. No booking or quote connected.")
+                TextButton(onClick={inspect(plan.vehicleId,plan.id,"BEFORE")},enabled=vehicles.any{it.id==plan.vehicleId}){Text("Pre-trip vehicle check")}
+                TextButton(onClick={evidence(plan.id)}){Text("Preparation evidence")}
+                Button(onClick={pendingStart=plan},enabled=active==null&&!busy&&vehicles.any{it.id==plan.vehicleId},modifier=Modifier.fillMaxWidth()){Text("Start trip")}
+                TextButton(onClick={pendingDelete=plan},enabled=!busy){Text("Remove plan")}
+            }}
+        }
+        if(filter=="All"||filter=="Past"){
+            item{Text("Completed trips",style=MaterialTheme.typography.titleMedium)}
+            if(completed.isEmpty())item{Text("No completed trips yet.")}
+            items(completed,key={it.id}){row->TripPanel{
+                Text(row.destination,style=MaterialTheme.typography.titleLarge);Text(row.vehicleName.ifBlank{"Legacy vehicle not linked"})
+                Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(row.endedAt)))
+                Text("Local record · arrival not verified",style=MaterialTheme.typography.bodySmall)
+                TextButton(onClick={evidence(row.tripId)},enabled=row.tripId.isNotBlank()){Text("View trip evidence")}
+            }}
+        }
+    }
+    pendingStart?.let{plan->AlertDialog(onDismissRequest={pendingStart=null},title={Text("Start this trip?")},text={Text("Review applicable checks and route precautions first. This records a local trip; it does not establish vehicle safety or start live navigation.")},confirmButton={TextButton(onClick={pendingStart=null;begin(plan)}){Text("Start local trip")}},dismissButton={TextButton(onClick={pendingStart=null}){Text("Cancel")}})}
+    pendingDelete?.let{plan->AlertDialog(onDismissRequest={pendingDelete=null},title={Text("Remove planned trip?")},text={Text("The plan is removed. Previously recorded observations remain in vehicle records until local data is cleared.")},confirmButton={TextButton(onClick={pendingDelete=null;delete(plan.id)}){Text("Remove")}},dismissButton={TextButton(onClick={pendingDelete=null}){Text("Cancel")}})}
+    if(confirmEnd)AlertDialog(onDismissRequest={confirmEnd=false},title={Text("End this trip?")},text={Text("Archive the local trip. No arrival notification is sent.")},confirmButton={TextButton(onClick={confirmEnd=false;end()}){Text("End trip")}},dismissButton={TextButton(onClick={confirmEnd=false}){Text("Cancel")}})
+}
+@Composable
+private fun TripPanel(content:@Composable ColumnScope.()->Unit){OutlinedCard(Modifier.fillMaxWidth(),colors=CardDefaults.outlinedCardColors(containerColor=Color.White)){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)}}
+@Composable
+internal fun TripEvidence(tripId:String,history:List<InspectionPreview>){
+    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        item{Text("Trip evidence",style=MaterialTheme.typography.headlineSmall);Text("Local observations, not certified diagnostics.")}
+        if(tripId.isBlank())item{Text("Legacy trip has no unique evidence link.")}
+        else for(phase in listOf("BEFORE","DURING")){
+            item{Text(if(phase=="BEFORE")"Before departure" else "During trip",style=MaterialTheme.typography.titleMedium)}
+            val records=history.filter{it.tripId==tripId&&it.phase==phase}
+            if(records.isEmpty())item{Text("No observations recorded.")}
+            items(records){r->TripPanel{Text(r.vehicle,style=MaterialTheme.typography.titleMedium);Text(r.finding.name.replace('_',' '));Text("${r.completed} / ${r.total} checks observed");Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(r.recordedAt)))}}
+        }
+        item{TripPanel{Text("OBD evidence");Text("No qualified device connected. No telemetry samples recorded.")}}
+    }
+}
+@Composable
+internal fun SubscriptionPreview(){Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text("Your plan",style=MaterialTheme.typography.headlineSmall);TripPanel{Text("Essential safety");Text("Manual checks and emergency guidance remain accessible.");Text("No paid plan activated.")};TripPanel{Text("AI guidance and connected diagnostics");Text("Requires qualified integrations and future subscription entitlement.");Button(onClick={},enabled=false){Text("Not available yet")}}}}
+@Composable
+internal fun AccessoryPreview(){Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text("Travel essentials",style=MaterialTheme.typography.headlineSmall);TripPanel{Text("Tyre pressure equipment");Text("Choose equipment compatible with your vehicle.")};TripPanel{Text("Emergency kit and first aid");Text("Review manufacturer guidance and applicable requirements.")};TripPanel{Text("Connected diagnostic devices");Text("Compatibility and purchase integrations not yet verified.")}}}

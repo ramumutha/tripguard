@@ -95,6 +95,7 @@ class NavigationTest {
     @Test fun tripPlannerRequiresVehicleAndRouteDetails() {
         enterLocalMode()
         rule.onNodeWithText("Trips").performClick()
+        rule.onNodeWithText("+ New trip").performClick()
         rule.onNodeWithText("Plan a journey").assertExists()
         rule.onNodeWithText("Origin").assertExists()
         scrollTo("Review journey")

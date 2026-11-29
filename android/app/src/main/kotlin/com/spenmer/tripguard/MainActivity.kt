@@ -19,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -35,20 +37,20 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(
-                primary = Color(0xFF2563EB), onPrimary = Color.White,
-                primaryContainer = Color(0xFFDBEAFE), onPrimaryContainer = Color(0xFF142B49),
-                secondary = Color(0xFF64748B), secondaryContainer = Color(0xFFE2E8F0), onSecondaryContainer = Color(0xFF142B49),
-                tertiary = Color(0xFF0D9488), tertiaryContainer = Color(0xFFCCFBF1), onTertiaryContainer = Color(0xFF142B49),
-                background = Color(0xFFF4F7FB), onBackground = Color(0xFF142B49),
-                surface = Color.White, onSurface = Color(0xFF142B49), surfaceVariant = Color(0xFFF4F7FB),
+                primary = Color(0xFF4F46E5), onPrimary = Color.White,
+                primaryContainer = Color(0xFFE0E7FF), onPrimaryContainer = Color(0xFF1E293B),
+                secondary = Color(0xFF64748B), secondaryContainer = Color(0xFFE2E8F0), onSecondaryContainer = Color(0xFF1E293B),
+                tertiary = Color(0xFF0D9488), tertiaryContainer = Color(0xFFCCFBF1), onTertiaryContainer = Color(0xFF1E293B),
+                background = Color(0xFFF6F7FC), onBackground = Color(0xFF1E293B),
+                surface = Color.White, onSurface = Color(0xFF1E293B), surfaceVariant = Color(0xFFF6F7FC),
                 onSurfaceVariant = Color(0xFF475569), outline = Color(0xFF64748B), error = Color(0xFFB3261E)
-            )) { TripGuard() }
+            ), shapes = Shapes(extraSmall=RoundedCornerShape(5.dp), small=RoundedCornerShape(8.dp), medium=RoundedCornerShape(10.dp), large=RoundedCornerShape(12.dp), extraLarge=RoundedCornerShape(16.dp)), typography = Typography().let { base -> base.copy(headlineSmall=base.headlineSmall.copy(fontWeight=FontWeight.Bold), titleLarge=base.titleLarge.copy(fontWeight=FontWeight.SemiBold), titleMedium=base.titleMedium.copy(fontWeight=FontWeight.SemiBold)) }) { TripGuard() }
         }
     }
 }
 
 private data class LocalSnapshot(val vehicles: List<VehicleRow>, val history: List<InspectionPreview>, val journey: JourneyRow?, val contacts: List<TrustedContactRow>, val completed: List<CompletedJourneyRow>)
-data class InspectionPreview(val vehicle: String, val finding: Finding, val completed: Int, val total: Int)
+data class InspectionPreview(val vehicle: String, val finding: Finding, val completed: Int, val total: Int, val vehicleId: String = "", val tripId: String = "", val phase: String = "", val recordedAt: Long = 0)
 class TripGuardViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = LocalDatabase.get(application).dao()
     var vehicleRows by mutableStateOf(emptyList<VehicleRow>()); private set
@@ -56,15 +58,17 @@ class TripGuardViewModel(application: Application) : AndroidViewModel(applicatio
     var history by mutableStateOf(emptyList<InspectionPreview>()); private set
     var journey by mutableStateOf<JourneyRow?>(null); private set
     var contacts by mutableStateOf(emptyList<TrustedContactRow>()); private set
+    var plans by mutableStateOf(emptyList<PlannedTripRow>()); private set
     var completedJourneys by mutableStateOf(emptyList<CompletedJourneyRow>()); private set
     var ready by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
     var failure by mutableStateOf<String?>(null); private set
     init {
+        viewModelScope.launch { try { dao.plannedTrips().collect { plans = it } } catch (e: CancellationException) { throw e } catch (_: Exception) { failure = "Planned trips unavailable." } }
         viewModelScope.launch {
             try {
                 combine(dao.vehicles(), dao.inspections(), dao.journey(), dao.contacts(), dao.completedJourneys()) { v, h, j, contacts, completed ->
-                    LocalSnapshot(v, h.map { InspectionPreview(it.vehicle, Finding.valueOf(it.finding), it.completed, it.total) }, j, contacts, completed)
+                    LocalSnapshot(v, h.map { InspectionPreview(it.vehicle, Finding.valueOf(it.finding), it.completed, it.total, it.vehicleId, it.tripId, it.phase, it.recordedAt) }, j, contacts, completed)
                 }.collect { snapshot ->
                     vehicleRows = snapshot.vehicles; vehicles = snapshot.vehicles.map { it.domain() }; history = snapshot.history; journey = snapshot.journey; contacts = snapshot.contacts; completedJourneys = snapshot.completed; ready = true
                 }
@@ -89,12 +93,15 @@ class TripGuardViewModel(application: Application) : AndroidViewModel(applicatio
     fun remove(id: String, after: () -> Unit) = change(after) { dao.deleteVehicle(id) }
     fun record(record: InspectionPreview, after: () -> Unit) = change(after) {
         dao.record(InspectionRow(vehicle = record.vehicle, finding = record.finding.name,
-            completed = record.completed, total = record.total, recordedAt = System.currentTimeMillis()))
+            completed = record.completed, total = record.total, recordedAt = System.currentTimeMillis(), vehicleId = record.vehicleId, tripId = record.tripId, phase = record.phase))
     }
     fun startJourney(plan: JourneyRow) = change {
         check(vehicles.any { it.id == plan.vehicleId })
-        check(dao.start(plan.copy(startedAt = System.currentTimeMillis())) != -1L)
+        check(dao.start(plan.copy(startedAt = System.currentTimeMillis(), tripId = plan.tripId.ifBlank { UUID.randomUUID().toString() })) != -1L)
     }
+    fun savePlan(plan: PlannedTripRow, after: () -> Unit) = change(after) { check(vehicles.any { it.id == plan.vehicleId }); dao.savePlan(plan) }
+    fun beginPlan(plan: PlannedTripRow) = change { check(vehicles.any { it.id == plan.vehicleId }); dao.beginPlan(plan, System.currentTimeMillis()) }
+    fun deletePlan(id: String) = change { dao.deletePlan(id) }
     fun endJourney() = change { dao.end(System.currentTimeMillis()) }
     fun saveContact(row: TrustedContactRow, after: () -> Unit) = change(after) { dao.saveContact(row) }
     fun removeContact(id: String, after: () -> Unit) = change(after) { dao.deleteContact(id) }
@@ -102,16 +109,22 @@ class TripGuardViewModel(application: Application) : AndroidViewModel(applicatio
 }
 enum class Page(val title: String) { FEATURES("Feature catalogue"), FEATURE("Feature preview"), RC_CAPTURE("RC capture"), VISUAL_CAPTURE("Visual capture"), CONTACTS("Trusted contacts"), PREPARE("Journey preparedness"), REST_STOP("Rest-stop check"), WELCOME("Welcome"), CAPABILITIES("Vehicle capabilities"), PRIVACY("Privacy and local data"), HOME("Home"), GARAGE("Vehicles"), ADD("Vehicle profile"),
     INSPECTION("Safety inspection"), HISTORY("Inspection history"), JOURNEY("Journey"),
-    RESCUE("Emergency assistance"), SETTINGS("Profile"), EXPLORE("Explore"), PERSONAL("Personal details"), PREFERENCES("App settings") }
+    RESCUE("Emergency assistance"), SETTINGS("Profile"), EXPLORE("Explore"), PERSONAL("Personal details"), PREFERENCES("App settings"), PLAN("Plan a trip"), SUBSCRIPTION("Subscription"), SHOP("Travel essentials"), EVIDENCE("Trip evidence") }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TripGuard(vm: TripGuardViewModel = viewModel()) {
     var page by rememberSaveable { mutableStateOf(Page.WELCOME) }
+    var returnTo by rememberSaveable { mutableStateOf(Page.GARAGE) }
+    var inspectionTrip by rememberSaveable { mutableStateOf("") }
+    var inspectionPhase by rememberSaveable { mutableStateOf("VEHICLE") }
+    var evidenceTrip by rememberSaveable { mutableStateOf("") }
+    var planId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var feature by rememberSaveable { mutableStateOf(Feature.GUARDIAN) }
     var localPreview by rememberSaveable { mutableStateOf(false) }
+    val plannerState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val context = LocalContext.current
     val prefs = remember { ConsumerPreferences(context) }
     var profile by remember { mutableStateOf(prefs.read()) }
@@ -119,17 +132,17 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
     val defaultVehicle = vm.vehicleRows.firstOrNull { it.id == profile.defaultVehicleId }
     val openFeature: (Feature) -> Unit = { feature = it; page = Page.FEATURE }
     val navigate: (Page) -> Unit = { page = it }
-    BackHandler(page != Page.HOME && page != Page.WELCOME) { page = if (!localPreview) Page.WELCOME else when (page) { Page.FEATURE -> Page.FEATURES; Page.FEATURES -> Page.SETTINGS; Page.PERSONAL, Page.PREFERENCES -> Page.SETTINGS; Page.HISTORY, Page.INSPECTION -> Page.GARAGE; Page.ADD -> Page.GARAGE; Page.RC_CAPTURE -> Page.GARAGE; Page.VISUAL_CAPTURE -> Page.INSPECTION; Page.PREPARE, Page.REST_STOP -> Page.JOURNEY; Page.CONTACTS -> Page.RESCUE; else -> Page.HOME } }
+    BackHandler(page != Page.HOME && page != Page.WELCOME) { page = if (!localPreview) Page.WELCOME else when (page) { Page.FEATURE -> Page.FEATURES; Page.FEATURES -> Page.SETTINGS; Page.PERSONAL, Page.PREFERENCES, Page.SUBSCRIPTION -> Page.SETTINGS; Page.PLAN, Page.EVIDENCE -> Page.JOURNEY; Page.SHOP -> Page.EXPLORE; Page.HISTORY -> Page.GARAGE; Page.INSPECTION -> if (inspectionPhase == "VEHICLE") Page.GARAGE else Page.JOURNEY; Page.ADD -> returnTo; Page.RC_CAPTURE -> returnTo; Page.VISUAL_CAPTURE -> Page.INSPECTION; Page.PREPARE, Page.REST_STOP -> Page.JOURNEY; Page.CONTACTS -> Page.RESCUE; else -> Page.HOME } }
     Scaffold(
         topBar = { TopAppBar(title = { Text(if (page == Page.WELCOME) "" else if (page == Page.HOME) "TripGuard" else page.title) },
-            actions = { if (page != Page.RESCUE) TextButton(onClick = { page = Page.RESCUE }) { Text("SOS", color = MaterialTheme.colorScheme.error) } }) },
+            actions = { if (page != Page.RESCUE) Button(onClick = { page = Page.RESCUE }, colors = ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error), shape=RoundedCornerShape(8.dp)) { Text("SOS") } }) },
         bottomBar = {
             if (localPreview && page != Page.WELCOME) NavigationBar(containerColor = Color.White) {
                 listOf(Page.HOME, Page.GARAGE, Page.JOURNEY, Page.EXPLORE, Page.SETTINGS).forEach { target ->
                     NavigationBarItem(selected = page == target, onClick = { page = target },
                         icon = { TripNavIcon(target) },
                         label = { Text(when(target) { Page.JOURNEY -> "Trips"; else -> target.title }) },
-                        colors = NavigationBarItemDefaults.colors(indicatorColor = Color(0xFFDBEAFE)))
+                        colors = NavigationBarItemDefaults.colors(indicatorColor = Color(0xFFE0E7FF)))
                 }
             }
         }
@@ -142,20 +155,26 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
                 if (page != Page.RESCUE && page != Page.WELCOME && !vm.ready) {
                     Column(Modifier.padding(16.dp)) { Text("Local storage is loading or unavailable."); if (vm.failure != null) Text("Restart the app to retry.") }
                 } else when(page) {
-                    Page.HOME -> ConsumerHome(profile, defaultVehicle, vm.journey, vm.completedJourneys, navigate, { selectedId = defaultVehicle?.id; page = Page.INSPECTION })
+                    Page.HOME -> ConsumerHome(profile, defaultVehicle, vm.journey, vm.completedJourneys, navigate, { selectedId = defaultVehicle?.id; inspectionTrip = ""; inspectionPhase = "VEHICLE"; page = Page.INSPECTION }, vm.plans)
                     Page.FEATURES -> FeatureCatalogue(openFeature)
                     Page.FEATURE -> FeaturePreview(feature, openFeature) { page = Page.FEATURES }
-                    Page.GARAGE -> ConsumerVehicles(vm.vehicleRows, defaultVehicle?.id, { updateProfile(profile.copy(defaultVehicleId = it)) }, { editingId = null; page = Page.ADD }, { page = Page.RC_CAPTURE }, { editingId = it.id; page = Page.ADD }, { selectedId = it.id; page = Page.INSPECTION }, { selectedId = it.id; page = Page.HISTORY })
+                    Page.GARAGE -> ConsumerVehicles(vm.vehicleRows, defaultVehicle?.id, { updateProfile(profile.copy(defaultVehicleId = it)) }, { returnTo = Page.GARAGE; editingId = null; page = Page.ADD }, { returnTo = Page.GARAGE; page = Page.RC_CAPTURE }, { returnTo = Page.GARAGE; editingId = it.id; page = Page.ADD }, { selectedId = it.id; inspectionTrip = ""; inspectionPhase = "VEHICLE"; page = Page.INSPECTION }, { selectedId = it.id; page = Page.HISTORY })
                     Page.ADD -> VehicleForm(vm.vehicleRows.firstOrNull { it.id == editingId }, {
-                        vm.save(it) { page = Page.GARAGE }
-                    }, { vm.remove(it) { page = Page.GARAGE } }, { page = Page.GARAGE })
+                        vm.save(it) { page = returnTo }
+                    }, { vm.remove(it) { page = returnTo } }, { page = returnTo })
                     Page.INSPECTION -> Inspection(vm.vehicles, selectedId, {
-                        vm.record(it) { page = Page.HISTORY }
+                        selectedId = it.vehicleId
+                        vm.record(it.copy(tripId=inspectionTrip, phase=inspectionPhase)) { page = if (inspectionPhase == "VEHICLE") Page.HISTORY else Page.JOURNEY }
                     }, { editingId = null; page = Page.ADD }, { page = Page.VISUAL_CAPTURE })
-                    Page.HISTORY -> History(vm.history.filter { selectedId == null || it.vehicle == vm.vehicles.firstOrNull { v -> v.id == selectedId }?.name }, { page = Page.INSPECTION })
+                    Page.HISTORY -> History(vm.history.filter { selectedId == null || it.vehicleId == selectedId }, { page = Page.INSPECTION })
                     Page.RC_CAPTURE -> CapturePreview(true) { editingId = null; page = Page.ADD }
                     Page.VISUAL_CAPTURE -> CapturePreview(false) { page = Page.INSPECTION }
-                    Page.JOURNEY -> JourneyPlanner(vm.vehicleRows, defaultVehicle?.id, vm.journey, vm.completedJourneys, vm.busy, vm::startJourney, vm::endJourney, { editingId = null; page = Page.ADD }, { selectedId = it; page = Page.INSPECTION })
+                    Page.JOURNEY -> TripCentre(vm.plans, vm.journey, vm.completedJourneys, vm.vehicleRows, vm.busy, { planId=UUID.randomUUID().toString(); page=Page.PLAN }, vm::beginPlan, vm::deletePlan, vm::endJourney,
+                        { id, trip, phase -> selectedId=id; inspectionTrip=trip; inspectionPhase=phase; page=Page.INSPECTION }, { evidenceTrip=it; page=Page.EVIDENCE }, { page=Page.RESCUE })
+                    Page.PLAN -> plannerState.SaveableStateProvider(planId) { JourneyPlanner(vm.vehicleRows, defaultVehicle?.id, null, emptyList(), vm.busy, vm::startJourney, vm::endJourney, { returnTo=Page.PLAN; editingId=null; page=Page.ADD }, { selectedId=it; inspectionTrip=planId; inspectionPhase="BEFORE"; page=Page.INSPECTION }, planId, { vm.savePlan(it) { page=Page.JOURNEY } }) }
+                    Page.EVIDENCE -> TripEvidence(evidenceTrip, vm.history)
+                    Page.SUBSCRIPTION -> SubscriptionPreview()
+                    Page.SHOP -> AccessoryPreview()
                     Page.PREPARE -> JourneyPreparation { page = Page.JOURNEY }
                     Page.REST_STOP -> RestStop { selectedId = null; page = Page.INSPECTION }
                     Page.CONTACTS -> TrustedContacts(vm.contacts, vm.busy, vm::saveContact, vm::removeContact)
@@ -163,7 +182,7 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
                     Page.SETTINGS -> ConsumerProfileScreen(profile, navigate, { localPreview = false; selectedId = null; editingId = null; page = Page.WELCOME })
                     Page.PERSONAL -> PersonalDetails(profile) { updateProfile(it); page = Page.SETTINGS }
                     Page.PREFERENCES -> ConsumerSettings(profile, vm.vehicleRows, updateProfile)
-                    Page.EXPLORE -> ConsumerExplore { page = Page.FEATURES }
+                    Page.EXPLORE -> ConsumerExplore({ page = Page.FEATURES }, { page=Page.SHOP })
                     Page.WELCOME -> LoginPreview { localPreview = true; page = Page.HOME }
                     Page.CAPABILITIES -> Capabilities()
                     Page.PRIVACY -> Privacy { vm.clearPreview { prefs.clear(); profile = ConsumerProfile(); selectedId = null; editingId = null; page = Page.HOME } }
@@ -240,7 +259,7 @@ private fun Inspection(vehicles: List<Vehicle>, initialId: String?, save: (Inspe
                 Button(onClick = { save(InspectionPreview(vehicle.name, result, checks.count {
                     val o = observations[it.id] ?: Observation.UNKNOWN
                     o != Observation.UNKNOWN && o != Observation.NOT_APPLICABLE
-                }, checks.size)) }, modifier = Modifier.fillMaxWidth()) { Text("Record observations") }
+                }, checks.size, vehicle.id)) }, modifier = Modifier.fillMaxWidth()) { Text("Record observations") }
             }
         }
     }
@@ -258,6 +277,8 @@ private fun History(history: List<InspectionPreview>, inspect: () -> Unit) = Bod
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Text(h.vehicle, style = MaterialTheme.typography.titleMedium)
+                Text(if(h.vehicleId.isBlank()) "Legacy record · vehicle identity unverified" else h.phase.ifBlank{"Vehicle check"})
+                if(h.recordedAt > 0) Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(h.recordedAt)), style=MaterialTheme.typography.bodySmall)
                 Text(h.finding.name.replace('_',' '))
                 Text("${h.completed} observed / ${h.total} listed checks")
                 Text(SafetyPolicy.advice(h.finding))

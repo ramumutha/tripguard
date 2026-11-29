@@ -27,43 +27,38 @@ internal class ConsumerPreferences(context:Context) {
 
 @Composable
 private fun WhitePanel(content:@Composable ColumnScope.()->Unit) {
-    OutlinedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.outlinedCardColors(containerColor=Color.White)) {
+    OutlinedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(10.dp),colors=CardDefaults.outlinedCardColors(containerColor=Color.White)) {
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
     }
 }
 
 @Composable
-internal fun ConsumerHome(profile:ConsumerProfile,vehicle:VehicleRow?,active:JourneyRow?,history:List<CompletedJourneyRow>,navigate:(Page)->Unit,inspect:()->Unit) {
-    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-        item { Row(verticalAlignment=Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {Text(if(profile.name.isBlank()) "Ready for your next adventure?" else "Hello, "+profile.name,style=MaterialTheme.typography.headlineSmall);Text("Your travel companion",color=MaterialTheme.colorScheme.onSurfaceVariant)}
-            TextButton(onClick={navigate(Page.SETTINGS)}){Text("My profile")}
-        } }
+internal fun ConsumerHome(profile:ConsumerProfile,vehicle:VehicleRow?,active:JourneyRow?,history:List<CompletedJourneyRow>,navigate:(Page)->Unit,inspect:()->Unit,plans:List<PlannedTripRow>) {
+    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         item { WhitePanel {
-            Text("Default trip vehicle",style=MaterialTheme.typography.labelMedium)
-            Row(verticalAlignment=Alignment.CenterVertically) { TripNavIcon(Page.GARAGE); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)){Text(vehicle?.name ?: "Choose your vehicle",style=MaterialTheme.typography.titleMedium);Text(vehicle?.let{it.registration.ifBlank{it.propulsion}} ?: "Add or select a vehicle",style=MaterialTheme.typography.bodySmall)};TextButton(onClick={navigate(Page.GARAGE)}){Text("Manage vehicles")} }
-        } }
-        item { Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF142B49))) {
-            Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                Canvas(Modifier.fillMaxWidth().height(88.dp)) {
-                    val w=size.width;val h=size.height
-                    drawCircle(Color(0xFFBFDBFE),h*.2f,Offset(w*.78f,h*.22f))
-                    drawPath(Path().apply{moveTo(0f,h);lineTo(w*.25f,h*.13f);lineTo(w*.48f,h*.72f);lineTo(w*.7f,h*.22f);lineTo(w,h);close()},Color(0xFF31557C))
-                    drawPath(Path().apply{moveTo(w*.35f,h);quadraticBezierTo(w*.85f,h*.55f,w*.52f,h*.15f);quadraticBezierTo(w*.95f,h*.55f,w*.65f,h);close()},Color(0xFF60A5FA))
-                }
-                Text(if(active==null) "YOUR NEXT ADVENTURE" else "CURRENT TRIP · LOCAL RECORD",color=Color(0xFFBFDBFE),style=MaterialTheme.typography.labelMedium)
-                Text(active?.destination ?: "Where are we going?",color=Color.White,style=MaterialTheme.typography.headlineSmall)
-                Text(if(active==null) "Plan a route and prepare your vehicle." else "From "+active.origin.ifBlank{"Unknown origin"},color=Color(0xFFE2E8F0))
-                Button(onClick={navigate(Page.JOURNEY)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(if(active==null)"Plan a new trip" else "View current trip")}
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                TripNavIcon(Page.GARAGE); Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {Text(vehicle?.registration?.takeIf{it.isNotBlank()} ?: vehicle?.name ?: "No selected vehicle",style=MaterialTheme.typography.titleMedium);Text(vehicle?.let{it.name+" · "+it.propulsion} ?: "Register a vehicle for your trip",style=MaterialTheme.typography.bodySmall)}
+                TextButton(onClick={navigate(Page.GARAGE)}){Text("Manage vehicles")}
             }
         } }
+        item { Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF1E293B))) {
+            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Text(if(active==null) "YOUR NEXT ADVENTURE" else "CURRENT TRIP · LOCAL RECORD",color=Color(0xFFC7D2FE),style=MaterialTheme.typography.labelMedium)
+                Text(active?.destination ?: "Where are we going?",color=Color.White,style=MaterialTheme.typography.headlineSmall)
+                Text(if(active==null) "Plan your route, review precautions and prepare for departure." else "From "+active.origin.ifBlank{"Unknown origin"},color=Color(0xFFE2E8F0))
+                Button(onClick={navigate(Page.JOURNEY)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=RoundedCornerShape(8.dp)){Text(if(active==null)"Plan a new trip" else "View current trip")}
+                Text("Navigation and live telemetry not connected",color=Color(0xFFC7D2FE),style=MaterialTheme.typography.labelSmall)
+            }
+        } }
+        if(active==null && plans.isNotEmpty())item{WhitePanel{Text("Upcoming trip",style=MaterialTheme.typography.titleMedium);Text(plans.first().destination);Text(plans.first().departure.ifBlank{"Departure not set"});TextButton(onClick={navigate(Page.JOURNEY)}){Text("View planned trips")}}}
         item { Text("Travel essentials",style=MaterialTheme.typography.titleLarge) }
         item { Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick=inspect,modifier=Modifier.weight(1f).heightIn(min=56.dp)){Text("Pre-trip check")}
-            OutlinedButton(onClick={navigate(Page.RESCUE)},modifier=Modifier.weight(1f).heightIn(min=56.dp)){Text("Roadside help")}
+            OutlinedCard(Modifier.weight(1f),onClick=inspect){Column(Modifier.padding(12.dp)){TripNavIcon(Page.HISTORY);Text("Pre-trip check",style=MaterialTheme.typography.titleMedium);Text("Manual safety observations",style=MaterialTheme.typography.bodySmall)}}
+            OutlinedCard(Modifier.weight(1f),onClick={navigate(Page.RESCUE)}){Column(Modifier.padding(12.dp)){Text("SOS",color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.titleMedium);Text("Roadside help",style=MaterialTheme.typography.titleMedium);Text("Emergency guidance",style=MaterialTheme.typography.bodySmall)}}
         } }
-        item { WhitePanel {Text("Discover your next trip",style=MaterialTheme.typography.titleMedium);Text(history.firstOrNull()?.let{"Revisit "+it.destination+" or explore somewhere new."} ?: "Your recent destinations will appear after you record a trip.");TextButton(onClick={navigate(Page.EXPLORE)}){Text("Explore travel ideas")} } }
-        item { WhitePanel {Text("Travel essentials for your vehicle",style=MaterialTheme.typography.titleMedium);Text("Check tyre pressure equipment, emergency kit and manufacturer-compatible accessories before departure.");TextButton(onClick={navigate(Page.EXPLORE)}){Text("Explore accessories")} } }
+        item { WhitePanel {Text("Discover your next trip",style=MaterialTheme.typography.titleMedium);Text(history.firstOrNull()?.let{"Revisit "+it.destination+" or discover a new destination."} ?: "Find ideas for your next journey in Explore.");TextButton(onClick={navigate(Page.EXPLORE)}){Text("Explore travel ideas →")} } }
+        item { WhitePanel {Text("Offline safety",style=MaterialTheme.typography.titleMedium);Text("Local emergency guidance available. Offline map pack not installed.");TextButton(onClick={navigate(Page.RESCUE)}){Text("View safety guidance")} } }
     }
 }
 
@@ -78,7 +73,7 @@ internal fun ConsumerVehicles(vehicles:List<VehicleRow>,defaultId:String?,setDef
         if(visible.isEmpty())item{WhitePanel{Text("No vehicles in this category");Text("Add a vehicle to prepare your first journey.")}}
         items(visible,key={it.id}){v->WhitePanel {
             Row(verticalAlignment=Alignment.CenterVertically){TripNavIcon(Page.GARAGE);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(v.name,style=MaterialTheme.typography.titleLarge);Text(v.registration.ifBlank{v.domain().kind.label}+" · "+v.propulsion)}}
-            if(v.id==defaultId)Text("Default trip vehicle",color=MaterialTheme.colorScheme.primary) else TextButton(onClick={setDefault(v.id)}){Text("Set as default")}
+            if(v.id==defaultId)Text("Default trip vehicle",color=MaterialTheme.colorScheme.primary) else Text("Registered vehicle",style=MaterialTheme.typography.labelSmall)
             TextButton(onClick={edit(v)}){Text("Vehicle passport · RC · Insurance · Service notes")}
             Row {TextButton(onClick={inspect(v)}){Text("Vehicle check")};TextButton(onClick={history(v)}){Text("Inspection records")}}
         }}
@@ -90,7 +85,7 @@ internal fun ConsumerProfileScreen(profile:ConsumerProfile,navigate:(Page)->Unit
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         item {WhitePanel{Text(profile.name.ifBlank{"My profile"},style=MaterialTheme.typography.headlineSmall);Text("Local development profile · Not a verified account");TextButton(onClick={navigate(Page.PERSONAL)}){Text("Edit personal and contact details")}}}
         item {WhitePanel{Text("My information",style=MaterialTheme.typography.titleMedium);ProfileLink("My registered vehicles"){navigate(Page.GARAGE)};ProfileLink("Manage trusted contacts"){navigate(Page.CONTACTS)};Text("Driving licence and optional medical information: not yet supported.",style=MaterialTheme.typography.bodySmall)}}
-        item {WhitePanel{Text("Preferences and privacy",style=MaterialTheme.typography.titleMedium);ProfileLink("Application settings"){navigate(Page.PREFERENCES)};ProfileLink("Manage local data"){navigate(Page.PRIVACY)};Text("History retention and subscription settings: pending.",style=MaterialTheme.typography.bodySmall)}}
+        item {WhitePanel{Text("Preferences and privacy",style=MaterialTheme.typography.titleMedium);ProfileLink("Application settings"){navigate(Page.PREFERENCES)};ProfileLink("Manage local data"){navigate(Page.PRIVACY)};ProfileLink("Subscription and feature activation"){navigate(Page.SUBSCRIPTION)};Text("History retention controls pending.",style=MaterialTheme.typography.bodySmall)}}
         item {WhitePanel{ProfileLink("Explore future features"){navigate(Page.FEATURES)};ProfileLink("View capabilities"){navigate(Page.CAPABILITIES)};ProfileLink("Exit local preview",exit)}}
     }
 }
@@ -123,12 +118,12 @@ internal fun ConsumerSettings(profile:ConsumerProfile,vehicles:List<VehicleRow>,
     }
 }
 @Composable
-internal fun ConsumerExplore(features:()->Unit) {
+internal fun ConsumerExplore(features:()->Unit,shop:()->Unit) {
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         item{Text("Explore",style=MaterialTheme.typography.headlineSmall);Text("Ideas for your next journey")}
         item{WhitePanel{Text("Weekend drives",style=MaterialTheme.typography.titleLarge);Text("Explore a hill destination, coastal drive or countryside break. Live destination recommendations are not connected.")}}
         item{WhitePanel{Text("Food, fuel and rest stops",style=MaterialTheme.typography.titleLarge);Text("Route-specific places and availability require a connected map provider.")}}
-        item{WhitePanel{Text("Vehicle essentials",style=MaterialTheme.typography.titleLarge);Text("Tyre inflator, emergency kit and compatible monitoring devices. Check manufacturer specifications; no product or compatibility is verified.");TextButton(onClick=features){Text("Explore future features")}}}
+        item{WhitePanel{Text("Vehicle essentials",style=MaterialTheme.typography.titleLarge);Text("Tyre inflator, emergency kit and compatible monitoring devices. Check manufacturer specifications; no product or compatibility is verified.");TextButton(onClick=shop){Text("Browse travel essentials")};TextButton(onClick=features){Text("Explore future features")}}}
     }
 }
 @Composable
@@ -137,8 +132,8 @@ internal fun RouteSchematic(origin:String,destination:String) {
         Canvas(Modifier.fillMaxWidth().height(90.dp)){
             val w=size.width;val h=size.height
             val start=Offset(w*.12f,h*.7f);val finish=Offset(w*.88f,h*.22f)
-            drawPath(Path().apply{moveTo(start.x,start.y);cubicTo(w*.32f,h*.1f,w*.58f,h*.95f,finish.x,finish.y)},Color(0xFF2563EB),style=androidx.compose.ui.graphics.drawscope.Stroke(5.dp.toPx()))
-            drawCircle(Color(0xFF2563EB),7.dp.toPx(),start);drawCircle(Color(0xFFDC2626),7.dp.toPx(),finish)
+            drawPath(Path().apply{moveTo(start.x,start.y);cubicTo(w*.32f,h*.1f,w*.58f,h*.95f,finish.x,finish.y)},Color(0xFF4F46E5),style=androidx.compose.ui.graphics.drawscope.Stroke(5.dp.toPx()))
+            drawCircle(Color(0xFF4F46E5),7.dp.toPx(),start);drawCircle(Color(0xFFDC2626),7.dp.toPx(),finish)
         }
         Text(origin.ifBlank{"Origin"}+" → "+destination.ifBlank{"Destination"},style=MaterialTheme.typography.titleMedium)
         Text("Route sketch only · Not a map or calculated route",style=MaterialTheme.typography.bodySmall)
