@@ -145,3 +145,9 @@ Operator receipt 2e44b16: 79/79 domain +29/29 instrumentation=108/108 PASS, zero
 
 ## Consumer MVP U1 trip-first candidate
 Home hero first, direct new-trip planner action, current journey route shortcut; vehicle panel remains secondary. Trip lifecycle filters add contextual labels, active route CTA precedes diagnostics and end-trip action is secondary. Route workspace split into Route/Stops/Vehicle sections, retaining manual advance, debug replay, offline notes, consented handoffs and recorded diagnostics. Two new UI instrumentation tests; 79 domain +31 instrumentation=110 target NOT RUN. Home direct-action test assumes no active trip, consistent with local preview test baseline; visual evidence pending. No schema change, CI, paid provider or main merge.
+
+## U1 qualification — 2026-11-30
+Operator receipt b0cb696: 79/79 domain +31/31 instrumentation=110/110 PASS, zero failures/skips; assembly 1m08s, lint 51s, instrumentation 2m44s; Room V7 unchanged, install and foreground PASS; no wipe. Visual fidelity pending.
+
+## Consumer MVP U2 candidate
+Vehicle list search by name/registration/make/model, category empty states, manual registration primary with optional RC preview, passport and saved insurance expiry, default vehicle action and per-trip selection option. Profile separates preferences and privacy. Explore separates destination discovery and essentials shopping. Login clarifies verification unavailable and clears transient inputs on local preview entry; no authentication or entitlement fabricated. Three new UI tests for discovery separation, default choice and email preview; 79 domain +34 instrumentation=113 target NOT RUN. No schema change, paid service, CI or main merge. Visual review and actual reminders, identity, commerce remain pending.

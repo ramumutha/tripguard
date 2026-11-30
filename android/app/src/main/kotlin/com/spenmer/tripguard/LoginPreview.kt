@@ -53,6 +53,7 @@ internal fun LoginPreview(continueLocal: () -> Unit) {
             Text("Drive with confidence.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.CenterHorizontally))
             Text("Welcome", style = MaterialTheme.typography.headlineSmall)
             Text("Sign in or create your account.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Verification is required before an account can be created. Sign-in services are not connected in this build.",style=MaterialTheme.typography.bodySmall)
             if (method == "email") {
                 OutlinedTextField(email, { email = it.take(254) }, label = { Text("Email address") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth())
@@ -75,7 +76,7 @@ internal fun LoginPreview(continueLocal: () -> Unit) {
             if (debug) {
                 HorizontalDivider()
                 Text("Development preview · Authentication not connected. Use synthetic details only.", style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { mobile = ""; email = ""; continueLocal() }, modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)) { Text("Continue locally") }
+                TextButton(onClick = { mobile = ""; email = ""; method = "mobile"; notice = null; continueLocal() }, modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)) { Text("Continue locally") }
             } else {
                 Text("Sign-in services are not configured.", style = MaterialTheme.typography.bodySmall)
             }

@@ -66,16 +66,21 @@ internal fun ConsumerHome(profile:ConsumerProfile,vehicle:VehicleRow?,active:Jou
 @Composable
 internal fun ConsumerVehicles(vehicles:List<VehicleRow>,defaultId:String?,setDefault:(String)->Unit,add:()->Unit,capture:()->Unit,edit:(VehicleRow)->Unit,inspect:(VehicleRow)->Unit,history:(VehicleRow)->Unit) {
     var filter by rememberSaveable{mutableStateOf("All")}
+    var search by rememberSaveable{mutableStateOf("")}
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item { Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("My vehicles",style=MaterialTheme.typography.headlineSmall);Text("${vehicles.size} registered on this device")};Button(onClick=add){Text("+ Add")} } }
         item { Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("All","2W","4W","CV").forEach{value->FilterChip(selected=filter==value,onClick={filter=value},label={Text(value)},modifier=Modifier.weight(1f))}} }
-        item { WhitePanel {Text("Register a vehicle",style=MaterialTheme.typography.titleMedium);Text("Select an RC image or capture a preview. Confirm details manually.");Button(onClick=capture,modifier=Modifier.fillMaxWidth()){Text("Optional RC capture")};TextButton(onClick=add){Text("Add vehicle")} } }
-        val visible=vehicles.filter{filter=="All" || (filter=="2W"&&it.kind=="TWO_WHEELER") || (filter=="4W"&&it.kind=="CAR") || (filter=="CV"&&it.kind=="COMMERCIAL")}
-        if(visible.isEmpty())item{WhitePanel{Text("No vehicles in this category");Text("Add a vehicle to prepare your first journey.")}}
+        if(vehicles.isNotEmpty())item{OutlinedTextField(search,{search=it.take(80)},label={Text("Search vehicles")},singleLine=true,modifier=Modifier.fillMaxWidth())}
+        item { WhitePanel {Text("Register a vehicle",style=MaterialTheme.typography.titleMedium);Text("Enter vehicle details or use an optional RC image preview.");Button(onClick=add,modifier=Modifier.fillMaxWidth()){Text("Add vehicle")};TextButton(onClick=capture){Text("Optional RC capture")} } }
+        val visible=vehicles.filter{(filter=="All" || (filter=="2W"&&it.kind=="TWO_WHEELER") || (filter=="4W"&&it.kind=="CAR") || (filter=="CV"&&it.kind=="COMMERCIAL"))&&(search.isBlank()||listOf(it.name,it.registration,it.make,it.model).any{field->field.contains(search.trim(),ignoreCase=true)})}
+        if(visible.isEmpty())item{WhitePanel{Text(if(vehicles.isEmpty())"No vehicles registered" else "No matching vehicles");Text(if(vehicles.isEmpty())"Add a vehicle to prepare your first journey." else "Try another category or search.")}}
         items(visible,key={it.id}){v->WhitePanel {
             Row(verticalAlignment=Alignment.CenterVertically){TripNavIcon(Page.GARAGE);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(v.name,style=MaterialTheme.typography.titleLarge);Text(v.registration.ifBlank{v.domain().kind.label}+" · "+v.propulsion)}}
             if(v.id==defaultId)Text("Default trip vehicle",color=MaterialTheme.colorScheme.primary) else Text("Registered vehicle",style=MaterialTheme.typography.labelSmall)
-            TextButton(onClick={edit(v)}){Text("Vehicle passport · RC · Insurance · Service notes")}
+            OutlinedButton(onClick={edit(v)},modifier=Modifier.fillMaxWidth()){Text("Vehicle passport")}
+            if(v.id!=defaultId)TextButton(onClick={setDefault(v.id)}){Text("Set as default trip vehicle")}
+            Text("Insurance expiry: "+v.insuranceExpiry.ifBlank{"Not recorded"},style=MaterialTheme.typography.bodySmall)
+            Text("Saved information only. Renewal reminders are not connected.",style=MaterialTheme.typography.bodySmall)
             Row {TextButton(onClick={inspect(v)}){Text("Vehicle check")};TextButton(onClick={history(v)}){Text("Inspection records")}}
         }}
     }
@@ -84,9 +89,10 @@ internal fun ConsumerVehicles(vehicles:List<VehicleRow>,defaultId:String?,setDef
 @Composable
 internal fun ConsumerProfileScreen(profile:ConsumerProfile,navigate:(Page)->Unit,exit:()->Unit) {
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        item {WhitePanel{Text(profile.name.ifBlank{"My profile"},style=MaterialTheme.typography.headlineSmall);Text("Local development profile · Not a verified account");TextButton(onClick={navigate(Page.PERSONAL)}){Text("Edit personal and contact details")}}}
-        item {WhitePanel{Text("My information",style=MaterialTheme.typography.titleMedium);ProfileLink("My registered vehicles"){navigate(Page.GARAGE)};ProfileLink("Manage trusted contacts"){navigate(Page.CONTACTS)};Text("Driving licence and optional medical information: not yet supported.",style=MaterialTheme.typography.bodySmall)}}
-        item {WhitePanel{Text("Preferences and privacy",style=MaterialTheme.typography.titleMedium);ProfileLink("Application settings"){navigate(Page.PREFERENCES)};ProfileLink("Manage local data"){navigate(Page.PRIVACY)};ProfileLink("Subscription and feature activation"){navigate(Page.SUBSCRIPTION)};Text("History retention controls pending.",style=MaterialTheme.typography.bodySmall)}}
+        item {WhitePanel{Text(profile.name.ifBlank{"My profile"},style=MaterialTheme.typography.headlineSmall);Text("Local development profile · Not a verified account");Text("Contact details and preferences are stored on this device.",style=MaterialTheme.typography.bodySmall);TextButton(onClick={navigate(Page.PERSONAL)}){Text("Edit personal and contact details")}}}
+        item {WhitePanel{Text("My information",style=MaterialTheme.typography.titleMedium);ProfileLink("My registered vehicles"){navigate(Page.GARAGE)};ProfileLink("Manage trusted contacts"){navigate(Page.CONTACTS)};Text("Vehicle records and trusted contacts are managed separately.",style=MaterialTheme.typography.bodySmall)}}
+        item {WhitePanel{Text("Preferences",style=MaterialTheme.typography.titleMedium);ProfileLink("Application settings"){navigate(Page.PREFERENCES)};ProfileLink("Subscription and feature activation"){navigate(Page.SUBSCRIPTION)}}}
+        item {WhitePanel{Text("Privacy and data",style=MaterialTheme.typography.titleMedium);ProfileLink("Manage local data"){navigate(Page.PRIVACY)};Text("History retention controls pending.",style=MaterialTheme.typography.bodySmall)}}
         item {WhitePanel{ProfileLink("Explore future features"){navigate(Page.FEATURES)};ProfileLink("View capabilities"){navigate(Page.CAPABILITIES)};ProfileLink("Exit local preview",exit)}}
     }
 }
@@ -110,7 +116,8 @@ internal fun PersonalDetails(profile:ConsumerProfile,save:(ConsumerProfile)->Uni
 @Composable
 internal fun ConsumerSettings(profile:ConsumerProfile,vehicles:List<VehicleRow>,save:(ConsumerProfile)->Unit) {
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-        item{Text("Default trip vehicle",style=MaterialTheme.typography.titleLarge)}
+        item{Text("Default trip vehicle",style=MaterialTheme.typography.titleLarge);Text("Used when preparing a new trip. Existing trips retain their selected vehicle.")}
+        item{Row(verticalAlignment=Alignment.CenterVertically){RadioButton(selected=profile.defaultVehicleId.isBlank()||vehicles.none{it.id==profile.defaultVehicleId},onClick={save(profile.copy(defaultVehicleId=""))});Text("Choose for each trip")}}
         if(vehicles.isEmpty())item{Text("Register a vehicle first.")}
         items(vehicles,key={it.id}){v->Row(verticalAlignment=Alignment.CenterVertically){RadioButton(selected=profile.defaultVehicleId==v.id,onClick={save(profile.copy(defaultVehicleId=v.id))});Text(v.name)}}
         item{Text("Advance facility reminder preference",style=MaterialTheme.typography.titleMedium);Text("Saved preference only. Live route reminders are not connected.")}
@@ -120,11 +127,16 @@ internal fun ConsumerSettings(profile:ConsumerProfile,vehicles:List<VehicleRow>,
 }
 @Composable
 internal fun ConsumerExplore(features:()->Unit,shop:()->Unit) {
+    var section by rememberSaveable{mutableStateOf("Discover")}
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-        item{Text("Explore",style=MaterialTheme.typography.headlineSmall);Text("Ideas for your next journey")}
+        item{Text("Explore",style=MaterialTheme.typography.headlineSmall);Text("Ideas and equipment, separate from trip planning")}
+        item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Discover","Essentials").forEach{label->FilterChip(selected=section==label,onClick={section=label},label={Text(label)},modifier=Modifier.weight(1f))}}}
+        if(section=="Discover"){
         item{WhitePanel{Text("Weekend drives",style=MaterialTheme.typography.titleLarge);Text("Explore a hill destination, coastal drive or countryside break. Live destination recommendations are not connected.")}}
         item{WhitePanel{Text("Food, fuel and rest stops",style=MaterialTheme.typography.titleLarge);Text("Route-specific places and availability require a connected map provider.")}}
-        item{WhitePanel{Text("Vehicle essentials",style=MaterialTheme.typography.titleLarge);Text("Tyre inflator, emergency kit and compatible monitoring devices. Check manufacturer specifications; no product or compatibility is verified.");TextButton(onClick=shop){Text("Browse travel essentials")};TextButton(onClick=features){Text("Explore future features")}}}
+        }else{
+        item{WhitePanel{Text("Vehicle essentials",style=MaterialTheme.typography.titleLarge);Text("Tyre inflator, emergency kit and compatible monitoring devices. Check manufacturer specifications; no product or compatibility is verified.");Button(onClick=shop,modifier=Modifier.fillMaxWidth()){Text("Browse travel essentials")};TextButton(onClick=features){Text("Explore future features")}}}
+        }
     }
 }
 @Composable

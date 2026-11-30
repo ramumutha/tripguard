@@ -56,6 +56,7 @@ class NavigationTest {
     @Test fun rcCaptureAllowsManualFallbackWithoutCamera() {
         enterLocalMode()
         rule.onNodeWithText("Vehicles").performClick()
+        scrollTo("Optional RC capture")
         rule.onNodeWithText("Optional RC capture").performClick()
         rule.onNodeWithText("Open camera").assertExists()
         rule.onNodeWithText("No image captured.").assertExists()
@@ -123,6 +124,31 @@ class NavigationTest {
         rule.onNodeWithText("Past").performClick()
         rule.onNodeWithText("Completed trips").assertExists()
         rule.onNodeWithText("Planned trips").assertDoesNotExist()
+    }
+    @Test fun exploreSeparatesDiscoveryFromEssentials() {
+        enterLocalMode()
+        rule.onNodeWithText("Explore").performClick()
+        rule.onNodeWithText("Weekend drives").assertExists()
+        rule.onNodeWithText("Browse travel essentials").assertDoesNotExist()
+        rule.onNodeWithText("Essentials").performClick()
+        rule.onNodeWithText("Browse travel essentials").assertExists()
+        rule.onNodeWithText("Weekend drives").assertDoesNotExist()
+    }
+    @Test fun defaultVehicleCanBeUnspecified() {
+        enterLocalMode()
+        rule.onNodeWithText("Profile").performClick()
+        scrollTo("Application settings")
+        rule.onNodeWithText("Application settings").performClick()
+        rule.onNodeWithText("Choose for each trip").assertExists()
+    }
+    @Test fun emailVerificationDoesNotCreateAccount() {
+        rule.onNodeWithContentDescription("Sign in with Email").performScrollTo().performClick()
+        rule.onNodeWithText("Continue with email").assertIsNotEnabled()
+        rule.onNodeWithText("Email address").performTextInput("fixture@example.invalid")
+        rule.onNodeWithText("Continue with email").performClick()
+        rule.onNodeWithText("Email verification").assertExists()
+        rule.onNodeWithText("OK").performClick()
+        rule.onNodeWithText("Welcome").assertExists()
     }
     @Test fun garageAllowsAddingVehicle() {
         enterLocalMode()
