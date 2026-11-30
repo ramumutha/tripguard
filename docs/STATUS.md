@@ -163,3 +163,6 @@ Operator receipt dd1c25f: domain task up-to-date; APK assembly 59s and lint 42s 
 
 ## U3 recovery preflight correction
 Operator receipt 48b345e: JDK25/Gradle9.7 and emulator API37 PASS; domain XML 79/79 and 34 unaffected instrumentation cases verified. Preflight run-as cleanup failed before focused execution; precise ADB error not included in receipt. Remove package-dependent cleanup, use unique validated run ID supplied to instrumentation and export only that run's PNGs, zip for review. Preserve prior XML and production records; no tests rerun in this commit. U3 remains unqualified; 113/113 baseline preserved.
+
+## U3 automated qualification and remaining evidence recovery
+Operator receipt 6a2fdad: domain XML 79/79, unaffected instrumentation 34/34, focused visual class 8/8 PASS (8m19s), combined 121/121 automated PASS, zero failed/skipped. APK install success; launch Status timeout, not qualified. Export first PNG invalid; no visual acceptance. Run ID 77fa321337b44c09a5e6674b95fb79bb. Recover existing run-specific images using ASCII base64 and explicit remote diagnostics; no rebuild, reinstall or test rerun. If app-private files were removed during instrumentation package cleanup, export cannot recover them; do not substitute stale files. Runtime launch independently checked. No production changes.
