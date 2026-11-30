@@ -1,11 +1,12 @@
 """Isolated v2 identity boundary. No client-supplied identity is trusted."""
+from contextlib import contextmanager
 import hashlib
 import secrets
 import sqlite3
 import time
 from pathlib import Path
 from typing import Callable, Optional
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Response
 from pydantic import BaseModel, Field
 
 class VerifiedIdentity(BaseModel):
@@ -34,11 +35,16 @@ class IdentityStore:
               digest TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id),
               expires INTEGER NOT NULL);
             """)
+    @contextmanager
     def connect(self):
         db=sqlite3.connect(self.path,timeout=10)
-        db.execute("PRAGMA foreign_keys=ON")
-        db.row_factory=sqlite3.Row
-        return db
+        try:
+            db.execute("PRAGMA foreign_keys=ON")
+            db.row_factory=sqlite3.Row
+            with db:
+                yield db
+        finally:
+            db.close()
     @staticmethod
     def digest(token):
         return hashlib.sha256(token.encode()).hexdigest()
@@ -86,7 +92,8 @@ def identity_router(store:IdentityStore,verify:Optional[Callable[[str,str],Verif
     @router.put("/profile")
     def update(payload:ProfileUpdate,authorization:Optional[str]=Header(default=None)):
         return store.update(bearer(authorization),payload)
-    @router.post("/logout",status_code=204)
+    @router.post("/logout",status_code=204,response_class=Response)
     def logout(authorization:Optional[str]=Header(default=None)):
         store.revoke(bearer(authorization))
+        return Response(status_code=204)
     return router
