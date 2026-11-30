@@ -77,7 +77,7 @@ internal fun RouteLocationPanel(busy:Boolean,request:(RouteFacility,GeoFix)->Uni
             else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))
         },enabled=!pending&&!busy){Text("Get current location")}
         if(current!=null)Text(if(usable)"Fresh location available · estimated accuracy "+current.accuracyMetres.toInt()+" m" else "Location stale or insufficiently accurate. Request again.")
-        if(usable&&current!=null)RouteFacility.entries.forEach{category->
+        if(usable)RouteFacility.entries.forEach{category->
             TextButton(onClick={if(NavigationFixPolicy.usable(current,SystemClock.elapsedRealtime()))request(category,current)},enabled=!busy){Text("Find "+category.label.lowercase())}
         }
     }}

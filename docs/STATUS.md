@@ -109,3 +109,9 @@ Operator receipt 09cab78 (Android source 4e1c3f0): 33/33 domain retained; 24/24 
 
 ## N2 foreground GPS and provider boundary candidate
 Explicit one-shot precise GPS, 30s UI timeout, lifecycle cancellation, no background tracking, freshness 60s/accuracy <=100m engineering limits. Named-area fallback; six current-location facility searches via consented Google Maps handoff, coordinate evidence deliberately excluded. Provider-independent external handoff interface only, not embedded routing SDK. Six domain tests added, 39 domain +24 instrumentation=63 target NOT RUN. Room V7 unchanged. Validation script derived from qualified N1 recovery script; local validation pending. Actual route geometry/progress, off-route detection, offline packs and physical OBD remain pending. No CI/main merge or paid services.
+
+## N2 qualification — 2026-11-30
+Operator receipt 2839307: 39/39 domain and 24/24 instrumentation = 63/63 PASS, zero failures/skips; lint, APK assembly, install and foreground PASS; Room V7 unchanged; no data wipe or restart. One redundant-null-check Kotlin warning corrected in N3 candidate.
+
+## N3 route geometry engine candidate
+Provider-independent road geometry contract, expiry and dense-segment validation, approximate along-polyline progress, offset classification, ambiguous overlapping route rejection and bounded forward movement check. Synthetic fixtures only in tests. No live road provider, route calculation, continuous GPS matching or automatic alert enabled; caller must ensure same route identity across fixes. Ten new domain tests, 49 domain +24 instrumentation=73 target NOT RUN. Room V7 unchanged. No paid service, CI or main merge.
