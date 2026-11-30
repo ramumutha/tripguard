@@ -160,3 +160,6 @@ Shared production theme extracted unchanged for component tests. Eight new Compo
 
 ## U3 screenshot recovery candidate
 Operator receipt dd1c25f: domain task up-to-date; APK assembly 59s and lint 42s PASS; 37/42 instrumentation passed, five failed at PixelCopy screenshot capture, no export/runtime gate reached. Prior 113/113 baseline remains qualified. Replace window PixelCopy with instrumentation UiAutomation display screenshot (includes system chrome). Rerun only ConsumerVisualTest class (8 tests), preserving 34 unaffected instrumentation results and 79 domain XML. Screenshot results and visual review pending; no production code change.
+
+## U3 recovery preflight correction
+Operator receipt 48b345e: JDK25/Gradle9.7 and emulator API37 PASS; domain XML 79/79 and 34 unaffected instrumentation cases verified. Preflight run-as cleanup failed before focused execution; precise ADB error not included in receipt. Remove package-dependent cleanup, use unique validated run ID supplied to instrumentation and export only that run's PNGs, zip for review. Preserve prior XML and production records; no tests rerun in this commit. U3 remains unqualified; 113/113 baseline preserved.

@@ -24,7 +24,9 @@ class ConsumerVisualTest {
     private fun capture(name:String){
         rule.waitForIdle()
         val context=InstrumentationRegistry.getInstrumentation().targetContext
-        val folder=File(context.filesDir,"u3-visual")
+        val runId=InstrumentationRegistry.getArguments().getString("u3RunId") ?: "standalone"
+        require(runId.matches(Regex("[a-zA-Z0-9_-]{1,64}")))
+        val folder=File(context.filesDir,"u3-visual/"+runId)
         check(folder.isDirectory||folder.mkdirs())
         val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
         val bitmap=checkNotNull(automation.takeScreenshot()){ "Display screenshot unavailable" }

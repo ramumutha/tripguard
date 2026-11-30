@@ -89,14 +89,16 @@ $priorCases=@(Get-ChildItem $Prior -Recurse -Filter 'TEST-*.xml' -File | ForEach
 $unaffected=@($priorCases | Where-Object {$_.classname -ne 'com.spenmer.tripguard.ConsumerVisualTest'})
 if($priorCases.Count -ne 42 -or $unaffected.Count -ne 34 -or @($unaffected | Where-Object {$_.SelectSingleNode('failure|error|skipped')}).Count -ne 0){throw 'Prior instrumentation evidence gate failed'}
 Write-Host 'PRIOR_UNAFFECTED_INSTRUMENTATION=34/34_PASS'
-$cleanup=Invoke-TGAdb @('-s',$Device,'shell','run-as','com.spenmer.tripguard','rm','-rf','files/u3-visual')
-if($cleanup.Code -ne 0){throw 'Could not clear only prior screenshot fixtures'}
+$RunId=[Guid]::NewGuid().ToString('N')
+Write-Host "U3_SCREENSHOT_RUN=$RunId"
+# The instrumentation runner creates its own unique evidence directory after APK installation.
+# Do not require the target package to be installed before Gradle runs.
 Set-Location "$Repo\android"
 $log=Join-Path $Evidence ("U3-Recovery-"+$Stamp+".log")
 $previous=$ErrorActionPreference
 try{
     $ErrorActionPreference='Continue'
-    & $TGGradle $TGJvmArgument :app:connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=com.spenmer.tripguard.ConsumerVisualTest' --max-workers=2 --no-parallel --console=plain 2>&1 | Tee-Object -FilePath $log
+    & $TGGradle $TGJvmArgument :app:connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=com.spenmer.tripguard.ConsumerVisualTest' "-Pandroid.testInstrumentationRunnerArguments.u3RunId=$RunId" --max-workers=2 --no-parallel --console=plain 2>&1 | Tee-Object -FilePath $log
     $exit=$LASTEXITCODE
 }finally{$ErrorActionPreference=$previous}
 if($exit -ne 0){throw "Focused visual tests failed; see $log"}
@@ -128,7 +130,7 @@ foreach($name in $Names){
     $out=Join-Path $Visual ($name+'.png')
     $psi=New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName=$TGAdb
-    $psi.Arguments="-s $Device exec-out run-as com.spenmer.tripguard cat files/u3-visual/$name.png"
+    $psi.Arguments="-s $Device exec-out run-as com.spenmer.tripguard cat files/u3-visual/$RunId/$name.png"
     $psi.UseShellExecute=$false
     $psi.RedirectStandardOutput=$true
     $psi.RedirectStandardError=$true
@@ -147,6 +149,9 @@ foreach($name in $Names){
 Write-Host "U3_SCREENSHOTS=12/12_EXPORTED"
 Write-Host "U3_VISUAL_REVIEW=PENDING"
 Write-Host "U3_VISUAL_FOLDER=$Visual"
+$Zip="$Visual.zip"
+Compress-Archive -Path "$Visual\*.png" -DestinationPath $Zip
+Write-Host "U3_VISUAL_ZIP=$Zip"
 
 Write-Host 'U3_COMBINED_TESTS=121/121_PASS'
 Write-Host 'ROOM_V7_UNCHANGED=PASS'
