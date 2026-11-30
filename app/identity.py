@@ -6,7 +6,7 @@ import sqlite3
 import time
 from pathlib import Path
 from typing import Callable, Optional
-from fastapi import APIRouter, Header, HTTPException, Response
+from fastapi import APIRouter, Header, HTTPException, Response, Request
 from pydantic import BaseModel, Field
 
 class VerifiedIdentity(BaseModel):
@@ -34,6 +34,10 @@ class IdentityStore:
             CREATE TABLE IF NOT EXISTS sessions(
               digest TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id),
               expires INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS exchange_attempts(
+              bucket TEXT PRIMARY KEY, window_start INTEGER NOT NULL, attempts INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS consumed_proofs(
+              digest TEXT PRIMARY KEY, expires INTEGER NOT NULL);
             """)
     @contextmanager
     def connect(self):
@@ -48,10 +52,27 @@ class IdentityStore:
     @staticmethod
     def digest(token):
         return hashlib.sha256(token.encode()).hexdigest()
-    def exchange(self,identity:VerifiedIdentity):
+    def limit_exchange(self,client:str):
+        now=int(self.clock())
+        bucket=self.digest(client)
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("DELETE FROM exchange_attempts WHERE window_start<=?",(now-60,))
+            row=db.execute("SELECT attempts FROM exchange_attempts WHERE bucket=?",(bucket,)).fetchone()
+            if row and row["attempts"]>=5:
+                raise HTTPException(429,"Too many verification attempts",headers={"Retry-After":"60"})
+            db.execute("INSERT INTO exchange_attempts VALUES(?,?,1) ON CONFLICT(bucket) DO UPDATE SET attempts=attempts+1",(bucket,now))
+    def exchange(self,identity:VerifiedIdentity,proof_digest:Optional[str]=None):
         token=secrets.token_urlsafe(32)
         expires=int(self.clock())+900
         with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if proof_digest is not None:
+                db.execute("DELETE FROM consumed_proofs WHERE expires<=?",(int(self.clock()),))
+                try:
+                    db.execute("INSERT INTO consumed_proofs VALUES(?,?)",(proof_digest,int(self.clock())+86400))
+                except sqlite3.IntegrityError:
+                    raise HTTPException(409,"Verification proof already consumed")
             db.execute("INSERT OR IGNORE INTO accounts(id,issuer,subject) VALUES(?,?,?)",(secrets.token_hex(16),identity.issuer,identity.subject))
             row=db.execute("SELECT id FROM accounts WHERE issuer=? AND subject=?",(identity.issuer,identity.subject)).fetchone()
             db.execute("DELETE FROM sessions WHERE expires<=?",(int(self.clock()),))
@@ -80,12 +101,13 @@ def identity_router(store:IdentityStore,verify:Optional[Callable[[str,str],Verif
         if not value or not value.startswith("Bearer ") or not 32<=len(value[7:])<=128:raise HTTPException(401,"Bearer session required")
         return value[7:]
     @router.post("/exchange")
-    def exchange(payload:Exchange):
+    def exchange(payload:Exchange,request:Request):
         if verify is None:raise HTTPException(503,"Identity provider not configured")
         if payload.provider not in {"mobile","email","google","linkedin","facebook"}:raise HTTPException(400,"Unsupported provider")
+        store.limit_exchange(request.client.host if request.client else "unknown")
         identity=verify(payload.provider,payload.proof)
         if not isinstance(identity,VerifiedIdentity) or not identity.issuer.strip() or not identity.subject.strip():raise HTTPException(401,"Verification failed")
-        return store.exchange(identity)
+        return store.exchange(identity,store.digest(payload.provider+"\x00"+payload.proof))
     @router.get("/profile")
     def profile(authorization:Optional[str]=Header(default=None)):
         return store.profile(bearer(authorization))

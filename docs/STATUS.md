@@ -175,3 +175,9 @@ Operator receipt 3fca2bd: JDK25/Gradle9.7 preflight passed but selected Python l
 
 ## B1a relocated Python recovery
 Operator receipt 10544f7: existing project .venv launcher points to missing old C: Python 3.15 executable. Zero backend tests executed. Validate interpreter execution before reuse; find existing working base interpreter first, preserve invalid .venv outside repo, recreate only with explicit dependency bootstrap. No global changes or application data deletion. 121 Android tests remain verified, ten backend tests pending.
+
+## B1a qualification — 2026-11-30
+Operator receipt e2a08a0: existing Python 3.15.2 at D:\SDKs\Python315\python.exe reused, broken .venv backed up and rebuilt, binary dependency installation/imports/pip check PASS. Ten identity tests PASS in 9.489s; Android prior 121/121, cumulative 131/131 across separate runs. Starlette HTTPX deprecation warning non-blocking; retain qualified environment, no package churn. Visual review and actual providers pending.
+
+## B1b exchange security candidate
+Persistent SQLite exchange rate limit (5 attempts per 60-second window per observed client), transactional successful proof digest consumption with 24h retention, replay rejection, verified issuer/subject unchanged. Seven additional tests, 17 total backend target NOT RUN. Provider callback still unconfigured in production; real verifier must independently enforce proof signature/issuer/audience/expiry/nonce or one-time authorization code/OTP, and proof lifetime below replay retention. Reverse proxy trust configuration, distributed abuse prevention and real provider verification pending. No dependency changes, Android source changes, CI or main merge.
