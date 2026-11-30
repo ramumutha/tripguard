@@ -172,3 +172,6 @@ Operator receipt ecde193: both run-specific and standalone screenshot directorie
 
 ## B1a environment recovery — 2026-11-30
 Operator receipt 3fca2bd: JDK25/Gradle9.7 preflight passed but selected Python lacks FastAPI; zero backend tests ran. Replace PATH-dependent test interpreter with repository-local .venv, explicit one-time dependency bootstrap from requirements-dev.txt, manifest hash, import and pip consistency checks, actual unittest receipt count and log. Backend validation avoids unrelated Android/Gradle preflight; Android scripts still use governed helper. SQLite connection context now closes handles deterministically for Windows temporary database cleanup; logout returns explicit empty 204 response. No global Python installation or data deletion. Ten backend tests remain pending local validation; prior 121/121 Android results unchanged.
+
+## B1a relocated Python recovery
+Operator receipt 10544f7: existing project .venv launcher points to missing old C: Python 3.15 executable. Zero backend tests executed. Validate interpreter execution before reuse; find existing working base interpreter first, preserve invalid .venv outside repo, recreate only with explicit dependency bootstrap. No global changes or application data deletion. 121 Android tests remain verified, ten backend tests pending.
