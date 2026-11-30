@@ -181,3 +181,9 @@ Operator receipt e2a08a0: existing Python 3.15.2 at D:\SDKs\Python315\python.exe
 
 ## B1b exchange security candidate
 Persistent SQLite exchange rate limit (5 attempts per 60-second window per observed client), transactional successful proof digest consumption with 24h retention, replay rejection, verified issuer/subject unchanged. Seven additional tests, 17 total backend target NOT RUN. Provider callback still unconfigured in production; real verifier must independently enforce proof signature/issuer/audience/expiry/nonce or one-time authorization code/OTP, and proof lifetime below replay retention. Reverse proxy trust configuration, distributed abuse prevention and real provider verification pending. No dependency changes, Android source changes, CI or main merge.
+
+## B1b qualification — 2026-11-30
+Operator receipt c8751cb: Python environment reuse/pip check/import PASS; backend 17/17 PASS in 25.599s; cumulative Android prior 121 + backend 17 = 138. Nonblocking HTTPX deprecation.
+
+## B1c.1 provider verification candidate
+Google tokeninfo HTTPS development adapter (fixed host, no redirects, timeout/size limits, issuer/audience/authorized party/subject and timestamp validation); explicit server opt-in and loopback request gate; default disabled. No provider secrets committed; no live provider verified. Tokeninfo is development only; production signature validation, nonce binding, registered client and trusted proxy configuration remain release blockers. Other providers fail closed. Fourteen new fixture tests, backend 31 target NOT RUN. No dependency change, Android production changes, CI or main merge.
