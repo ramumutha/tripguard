@@ -129,6 +129,13 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
     var localPreview by rememberSaveable { mutableStateOf(false) }
     val plannerState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val context = LocalContext.current
+    val debug = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    val account: AccountController = viewModel(factory = remember { object : androidx.lifecycle.ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T = AccountController(null) as T
+    } })
+    LaunchedEffect(account) { while(true){ account.recheck(); kotlinx.coroutines.delay(1000) } }
+    val previewAccess = AccountAccessPolicy.previewAllowed(debug,localPreview,account.stage)
     val prefs = remember { ConsumerPreferences(context) }
     var profile by remember { mutableStateOf(prefs.read()) }
     val updateProfile: (ConsumerProfile) -> Unit = { prefs.write(it); profile = it }
@@ -140,7 +147,7 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
         topBar = { TopAppBar(title = { Text(if (page == Page.WELCOME) "" else if (page == Page.HOME) "TripGuard" else page.title) },
             actions = { if (page != Page.RESCUE) Button(onClick = { page = Page.RESCUE }, colors = ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error), shape=RoundedCornerShape(8.dp)) { Text("SOS") } }) },
         bottomBar = {
-            if (localPreview && page != Page.WELCOME) NavigationBar(containerColor = Color.White) {
+            if (previewAccess && page != Page.WELCOME) NavigationBar(containerColor = Color.White) {
                 listOf(Page.HOME, Page.GARAGE, Page.JOURNEY, Page.EXPLORE, Page.SETTINGS).forEach { target ->
                     NavigationBarItem(selected = page == target, onClick = { page = target },
                         icon = { TripNavIcon(target) },
@@ -151,11 +158,15 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if (localPreview && page != Page.WELCOME) Text("Local preview · No live monitoring", Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            vm.failure?.let { message -> Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) { Text(message, Modifier.weight(1f)); TextButton(onClick = vm::dismissFailure) { Text("Dismiss") } } }
+            if (previewAccess && page != Page.WELCOME) Text("Local preview · No live monitoring", Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (previewAccess && vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if(previewAccess) vm.failure?.let { message -> Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) { Text(message, Modifier.weight(1f)); TextButton(onClick = vm::dismissFailure) { Text("Dismiss") } } }
             Box(Modifier.weight(1f)) {
-                if (page != Page.RESCUE && page != Page.WELCOME && !vm.ready) {
+                if(page!=Page.RESCUE && account.stage!=AccountStage.SIGNED_OUT){
+                    VerifiedAccountPanel(account)
+                } else if(page!=Page.RESCUE && !previewAccess){
+                    LoginPreview { if(debug){localPreview=true;page=Page.HOME} }
+                } else if (page != Page.RESCUE && page != Page.WELCOME && !vm.ready) {
                     Column(Modifier.padding(16.dp)) { Text("Local storage is loading or unavailable."); if (vm.failure != null) Text("Restart the app to retry.") }
                 } else when(page) {
                     Page.HOME -> ConsumerHome(profile, defaultVehicle, vm.journey, vm.completedJourneys, navigate, { selectedId = defaultVehicle?.id; inspectionTrip = ""; inspectionPhase = "VEHICLE"; page = Page.INSPECTION }, vm.plans,{planId=UUID.randomUUID().toString();page=Page.PLAN},{evidenceTrip=it;page=Page.ROUTE})
@@ -189,12 +200,12 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
                     Page.PREPARE -> JourneyPreparation { page = Page.JOURNEY }
                     Page.REST_STOP -> RestStop { selectedId = null; page = Page.INSPECTION }
                     Page.CONTACTS -> TrustedContacts(vm.contacts, vm.busy, vm::saveContact, vm::removeContact)
-                    Page.RESCUE -> Rescue(if (localPreview) ({ page = Page.CONTACTS }) else null)
+                    Page.RESCUE -> Rescue(if (previewAccess) ({ page = Page.CONTACTS }) else null)
                     Page.SETTINGS -> ConsumerProfileScreen(profile, navigate, { localPreview = false; selectedId = null; editingId = null; page = Page.WELCOME })
                     Page.PERSONAL -> PersonalDetails(profile) { updateProfile(it); page = Page.SETTINGS }
                     Page.PREFERENCES -> ConsumerSettings(profile, vm.vehicleRows, updateProfile)
                     Page.EXPLORE -> ConsumerExplore({ page = Page.FEATURES }, { page=Page.SHOP })
-                    Page.WELCOME -> LoginPreview { localPreview = true; page = Page.HOME }
+                    Page.WELCOME -> LoginPreview { if(debug){localPreview = true; page = Page.HOME} }
                     Page.CAPABILITIES -> Capabilities()
                     Page.PRIVACY -> Privacy { vm.clearPreview { prefs.clear(); profile = ConsumerProfile(); selectedId = null; editingId = null; page = Page.HOME } }
                 }

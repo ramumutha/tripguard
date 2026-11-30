@@ -29,8 +29,8 @@ import androidx.compose.ui.unit.dp
 internal fun LoginPreview(continueLocal: () -> Unit) {
     val context = LocalContext.current
     val debug = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-    var mobile by rememberSaveable { mutableStateOf("") }
-    var email by rememberSaveable { mutableStateOf("") }
+    var mobile by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
     var method by rememberSaveable { mutableStateOf("mobile") }
     var notice by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(method != "mobile") { method = "mobile" }

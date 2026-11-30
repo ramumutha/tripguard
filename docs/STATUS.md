@@ -193,3 +193,9 @@ Operator receipt 856dc31: Python reuse and dependency consistency PASS, 31/31 ba
 
 ## B1c.2 Android transport candidate
 HTTPS-only root endpoint policy, exact identity paths, default TLS validation, redirects disabled, request/response size and timeout boundaries, bearer session validation, memory-only token object, profile completion and logout client methods. INTERNET permission and explicit cleartext denial. No UI sign-in wiring, provider SDK or backend URL configured; no local-preview privilege escalation. Eight domain tests (87 total target), compile/lint only, preserve 42 prior instrumentation and 31 backend tests. No Room migration, dependency changes or CI. Live provider and lifecycle integration remain pending; visual capture collection deferred to next applicable UI run.
+
+## B1c.2 qualification — 2026-11-30
+Operator receipt d651292: JDK25/Gradle9.7, domain 87/87, assembly 1m19s, lint 1m45s PASS, Room V7 unchanged; prior instrumentation 42 and backend 31, cumulative 160. Live auth not configured.
+
+## B1c.3 account lifecycle candidate
+AccountGateway boundary, lifecycle-owned memory session controller, verified profile retrieval, explicit consent, expiry and logout states, isolated account panel. MainActivity guards preview navigation using debug and explicit preview state; verified account cannot access unowned preview screens. Provider acquisition intentionally unavailable; controller constructed with null gateway until qualified HTTPS and provider setup. No actual sign-in UI provider wiring or persistent account store claim. Eight additional domain policy tests, 95 domain target NOT RUN; compile/lint validation only, prior instrumentation 42 unaffected evidence retained but current UI requires regression. No schema changes, paid services, CI or main merge.

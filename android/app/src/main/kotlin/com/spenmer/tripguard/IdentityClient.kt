@@ -12,7 +12,7 @@ internal class IdentitySession internal constructor(internal val token:String, v
 }
 internal data class VerifiedProfile(val id:String,val name:String?,val onboardingRequired:Boolean)
 internal class IdentityFailure(val status:Int):Exception("Identity request failed: "+status)
-internal class IdentityClient(private val base:String,private val clock:()->Long={System.currentTimeMillis()/1000}){
+internal class IdentityClient(private val base:String,private val clock:()->Long={System.currentTimeMillis()/1000}):AccountGateway{
     init{IdentityTransportPolicy.endpoint(base,"profile")}
     private fun checked(session:IdentitySession):String{
         if(!IdentityTransportPolicy.validSession(session.token,session.expiresAt,clock()))throw IdentityFailure(401)
@@ -53,7 +53,7 @@ internal class IdentityClient(private val base:String,private val clock:()->Long
             try{JSONObject(String(bytes,Charsets.UTF_8))}catch(_:org.json.JSONException){throw IdentityFailure(502)}
         }finally{connection.disconnect()}
     }
-    suspend fun exchange(provider:String,proof:String):IdentitySession{
+    override suspend fun exchange(provider:String,proof:String):IdentitySession{
         require(provider in setOf("google","mobile","email","linkedin","facebook"))
         require(proof.isNotBlank()&&proof.length<=8192)
         val result=request("exchange","POST",JSONObject().put("provider",provider).put("proof",proof))
@@ -67,10 +67,10 @@ internal class IdentityClient(private val base:String,private val clock:()->Long
         if(!id.matches(Regex("[a-f0-9]{32}"))||result.opt("onboarding_required") !is Boolean)throw IdentityFailure(502)
         return VerifiedProfile(id,if(result.isNull("name"))null else result.optString("name"),result.getBoolean("onboarding_required"))
     }
-    suspend fun profile(session:IdentitySession):VerifiedProfile=profileFrom(request("profile","GET",token=checked(session)))
-    suspend fun completeProfile(session:IdentitySession,name:String):VerifiedProfile{
+    override suspend fun profile(session:IdentitySession):VerifiedProfile=profileFrom(request("profile","GET",token=checked(session)))
+    override suspend fun completeProfile(session:IdentitySession,name:String):VerifiedProfile{
         require(name.isNotBlank()&&name.length<=80)
         return profileFrom(request("profile","PUT",JSONObject().put("name",name.trim()).put("consent_version","v1"),checked(session)))
     }
-    suspend fun logout(session:IdentitySession){request("logout","POST",token=checked(session))}
+    override suspend fun logout(session:IdentitySession){request("logout","POST",token=checked(session))}
 }

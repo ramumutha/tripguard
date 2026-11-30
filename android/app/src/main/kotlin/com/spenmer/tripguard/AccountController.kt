@@ -1,0 +1,88 @@
+package com.spenmer.tripguard
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import com.spenmer.tripguard.domain.AccountStage
+import com.spenmer.tripguard.domain.AccountAccessPolicy
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+internal interface AccountGateway {
+    suspend fun exchange(provider:String,proof:String):IdentitySession
+    suspend fun profile(session:IdentitySession):VerifiedProfile
+    suspend fun completeProfile(session:IdentitySession,name:String):VerifiedProfile
+    suspend fun logout(session:IdentitySession)
+}
+internal class AccountController(private val gateway:AccountGateway?,private val clock:()->Long={System.currentTimeMillis()/1000}):ViewModel(){
+    var stage by mutableStateOf(AccountStage.SIGNED_OUT);private set
+    var profile by mutableStateOf<VerifiedProfile?>(null);private set
+    var notice by mutableStateOf<String?>(null);private set
+    var busy by mutableStateOf(false);private set
+    private var session:IdentitySession?=null
+    private var operation:Job?=null
+    private var expiry:Job?=null
+    val configured get()=gateway!=null
+    private fun clear(){
+        expiry?.cancel();expiry=null;session=null;profile=null;stage=AccountStage.SIGNED_OUT;busy=false
+    }
+    private fun accept(value:VerifiedProfile,current:IdentitySession){
+        val next=AccountAccessPolicy.stage(value.id,value.name,value.onboardingRequired,current.expiresAt,clock())
+        if(next!=AccountStage.ONBOARDING&&next!=AccountStage.VERIFIED)throw IdentityFailure(502)
+        if(profile!=null&&profile?.id!=value.id)throw IdentityFailure(401)
+        profile=value;stage=next
+        expiry?.cancel()
+        expiry=viewModelScope.launch{
+            while(clock()<current.expiresAt)delay(1000)
+            operation?.cancel();clear();notice="Session expired. Sign in again."
+        }
+    }
+    private fun failure(error:Exception){
+        clear()
+        notice=if(error is IdentityFailure&&error.status==429)"Too many attempts. Try again later." else "Account verification unavailable. Sign in again."
+    }
+    fun signIn(provider:String,proof:String){
+        val api=gateway?:run{notice="Sign-in provider is not configured.";return}
+        if(busy||stage!=AccountStage.SIGNED_OUT)return
+        notice=null;busy=true;stage=AccountStage.VERIFYING
+        operation=viewModelScope.launch{
+            try{
+                val current=api.exchange(provider,proof);session=current
+                accept(api.profile(current),current)
+                busy=false
+            }catch(e:CancellationException){throw e}catch(e:Exception){failure(e)}
+        }
+    }
+    fun complete(name:String,accepted:Boolean){
+        val api=gateway?:return
+        val current=session?:return
+        if(busy||stage!=AccountStage.ONBOARDING||!AccountAccessPolicy.consentAllowed(name,accepted))return
+        busy=true;notice=null
+        operation=viewModelScope.launch{
+            try{accept(api.completeProfile(current,name.trim()),current);busy=false}
+            catch(e:CancellationException){throw e}catch(e:Exception){failure(e)}
+        }
+    }
+    fun logout(){
+        val current=session
+        val api=gateway
+        operation?.cancel();clear();notice=null
+        if(current!=null&&api!=null){
+            busy=true
+            operation=viewModelScope.launch{
+                try{api.logout(current)}
+                catch(e:CancellationException){throw e}
+                catch(_:Exception){notice="Signed out locally. Server revocation could not be confirmed."}
+                finally{busy=false}
+            }
+        }
+    }
+    fun recheck(){
+        val current=session?:return
+        if(clock()>=current.expiresAt){operation?.cancel();clear();notice="Session expired. Sign in again."}
+    }
+}

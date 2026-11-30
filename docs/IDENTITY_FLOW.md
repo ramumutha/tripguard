@@ -7,3 +7,6 @@ Google tokeninfo adapter is for local development qualification only: set TRIPGU
 
 ## B1c.2 Android transport
 IdentityClient accepts only configured HTTPS origin (no path, credentials, query, fragments or nonstandard port), uses platform trust, never follows redirects, bounds responses, accepts server-issued 15-minute bearer sessions in memory, supports exchange/profile/consent/logout. No persisted tokens or configured origin in this batch. UI provider acquisition, session lifecycle ownership, isolation from local preview records and real endpoint qualification remain mandatory.
+
+## B1c.3 account lifecycle
+AccountController owns ephemeral session and profile, transitions only after server verification, requires explicit profile consent, rejects changed account ID, clears local session on expiry/logout/failure, reports unconfirmed remote logout. Verified account view is isolated from unowned preview records. Preview navigation is debug-only and explicit. The app currently supplies no configured gateway or proof acquisition; live access remains disabled until provider setup and account-scoped storage are qualified. Profile consent text is a development placeholder requiring approved privacy notice before release.
