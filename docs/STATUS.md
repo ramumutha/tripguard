@@ -151,3 +151,9 @@ Operator receipt b0cb696: 79/79 domain +31/31 instrumentation=110/110 PASS, zero
 
 ## Consumer MVP U2 candidate
 Vehicle list search by name/registration/make/model, category empty states, manual registration primary with optional RC preview, passport and saved insurance expiry, default vehicle action and per-trip selection option. Profile separates preferences and privacy. Explore separates destination discovery and essentials shopping. Login clarifies verification unavailable and clears transient inputs on local preview entry; no authentication or entitlement fabricated. Three new UI tests for discovery separation, default choice and email preview; 79 domain +34 instrumentation=113 target NOT RUN. No schema change, paid service, CI or main merge. Visual review and actual reminders, identity, commerce remain pending.
+
+## U2 qualification — 2026-11-30
+Operator receipt da5e827: 79/79 domain +34/34 instrumentation=113/113 PASS, zero failed/skipped; assembly 45s, lint 1m06s, instrumentation 3m13s, Room V7 unchanged, install and foreground PASS; no wipe.
+
+## U3 isolated screen and screenshot candidate
+Shared production theme extracted unchanged for component tests. Eight new Compose interaction tests with in-memory fixtures and callback assertions; twelve actual screen-content PNG captures targeted. No persistent fixture writes to user records, real provider actions or external launches. Captures omit activity shell/navigation chrome; visual acceptance requires manual review, not pixel comparison. 79 domain +42 instrumentation=121 target NOT RUN. Script exports PNGs from app-private test evidence using run-as and verifies expected files. No schema change, CI, paid services or main merge.
