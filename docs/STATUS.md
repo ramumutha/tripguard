@@ -187,3 +187,9 @@ Operator receipt c8751cb: Python environment reuse/pip check/import PASS; backen
 
 ## B1c.1 provider verification candidate
 Google tokeninfo HTTPS development adapter (fixed host, no redirects, timeout/size limits, issuer/audience/authorized party/subject and timestamp validation); explicit server opt-in and loopback request gate; default disabled. No provider secrets committed; no live provider verified. Tokeninfo is development only; production signature validation, nonce binding, registered client and trusted proxy configuration remain release blockers. Other providers fail closed. Fourteen new fixture tests, backend 31 target NOT RUN. No dependency change, Android production changes, CI or main merge.
+
+## B1c.1 qualification — 2026-11-30
+Operator receipt 856dc31: Python reuse and dependency consistency PASS, 31/31 backend tests PASS in 15.320s, cumulative prior Android 121 + backend 31 = 152. No real provider qualification.
+
+## B1c.2 Android transport candidate
+HTTPS-only root endpoint policy, exact identity paths, default TLS validation, redirects disabled, request/response size and timeout boundaries, bearer session validation, memory-only token object, profile completion and logout client methods. INTERNET permission and explicit cleartext denial. No UI sign-in wiring, provider SDK or backend URL configured; no local-preview privilege escalation. Eight domain tests (87 total target), compile/lint only, preserve 42 prior instrumentation and 31 backend tests. No Room migration, dependency changes or CI. Live provider and lifecycle integration remain pending; visual capture collection deferred to next applicable UI run.

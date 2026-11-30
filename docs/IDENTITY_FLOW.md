@@ -4,3 +4,6 @@ One sign-in entry for new and returning users. Mobile SMS OTP, email verificatio
 
 ## B1c.1 development provider gate
 Google tokeninfo adapter is for local development qualification only: set TRIPGUARD_ENABLE_GOOGLE_TOKENINFO_DEV=1 and TRIPGUARD_GOOGLE_CLIENT_ID to a registered client ID only in a loopback-only server process (no reverse proxy exposure). Provider response is checked for canonical issuer, exact audience and authorized party, stable subject and recent issuance/expiration. Email is not an account key. No production authentication may be enabled using this adapter; production requires qualified signature verification and nonce-bound client flow. No OTP delivery, other social providers, account linking or Android authentication claimed. Never log token values.
+
+## B1c.2 Android transport
+IdentityClient accepts only configured HTTPS origin (no path, credentials, query, fragments or nonstandard port), uses platform trust, never follows redirects, bounds responses, accepts server-issued 15-minute bearer sessions in memory, supports exchange/profile/consent/logout. No persisted tokens or configured origin in this batch. UI provider acquisition, session lifecycle ownership, isolation from local preview records and real endpoint qualification remain mandatory.
