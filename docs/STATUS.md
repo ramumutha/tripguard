@@ -139,3 +139,9 @@ Operator receipt 6f4ea1d: 75/75 domain +26/26 instrumentation=101/101 PASS, zero
 
 ## N7 integrated simulation qualification candidate
 Three new isolated in-memory Room instrumentation lifecycle scenarios and four cross-component JVM replay scenarios. Preparation, note persistence, decoded synthetic adapter response, diagnostic comparison, route request, advisory replay, archive, unavailable inputs, trip isolation, rejection and clear behavior. No synthetic production records, actual GPS, network, external app launch, audible playback or road qualification. 79 domain +29 instrumentation=108 target NOT RUN. No production source or schema change. Next: execute combined regression then manual emulator visual/audio and provider/release gates. No CI/main merge.
+
+## N7 qualification — 2026-11-30
+Operator receipt 2e44b16: 79/79 domain +29/29 instrumentation=108/108 PASS, zero failures/skips; assembly 4s, lint 8s, instrumentation 2m02s, Room V7 unchanged, install and foreground PASS, no wipe. Integrated simulation qualified, not live road/provider/audio.
+
+## Consumer MVP U1 trip-first candidate
+Home hero first, direct new-trip planner action, current journey route shortcut; vehicle panel remains secondary. Trip lifecycle filters add contextual labels, active route CTA precedes diagnostics and end-trip action is secondary. Route workspace split into Route/Stops/Vehicle sections, retaining manual advance, debug replay, offline notes, consented handoffs and recorded diagnostics. Two new UI instrumentation tests; 79 domain +31 instrumentation=110 target NOT RUN. Home direct-action test assumes no active trip, consistent with local preview test baseline; visual evidence pending. No schema change, CI, paid provider or main merge.

@@ -19,19 +19,21 @@ internal fun TripCentre(plans:List<PlannedTripRow>,active:JourneyRow?,completed:
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         item{Row{Text("My trips",style=MaterialTheme.typography.headlineSmall,modifier=Modifier.weight(1f));Button(onClick=newTrip){Text("+ New trip")}}}
         item{Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("All","Planned","Active","Past").forEach{value->FilterChip(selected=filter==value,onClick={filter=value},label={Text(value)},modifier=Modifier.weight(1f))}}}
+        item{Text(when(filter){"Planned"->"Prepare upcoming journeys";"Active"->"Manage the current journey";"Past"->"Review completed journeys and evidence";else->"Your planned, active and completed journeys"},style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)}
         if(filter=="All"||filter=="Active"){
             item{Text("Current trip",style=MaterialTheme.typography.titleMedium)}
             if(active==null)item{Text("No active trip",style=MaterialTheme.typography.bodySmall)}
             else item{TripPanel{
                 Text(active.destination,style=MaterialTheme.typography.headlineSmall);Text(active.origin+" → "+active.destination);Text(active.vehicleName)
-                Text("Vehicle diagnostics · Stationary snapshot",color=MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick={obd(active.tripId)},enabled=active.tripId.isNotBlank()){Text("Read OBD at rest stop")}
+                Text("Local journey · Live monitoring unavailable",color=MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick={route(active.tripId)},enabled=active.tripId.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("Route and stops")}
+                Text("Rest-stop checks",style=MaterialTheme.typography.titleMedium)
+                TextButton(onClick={obd(active.tripId)},enabled=active.tripId.isNotBlank()){Text("Read OBD at rest stop")}
                 TextButton(onClick={inspect(active.vehicleId.takeIf{it.isNotBlank()},active.tripId,"DURING")}){Text("Rest-stop vehicle check")}
                 TextButton(onClick={evidence(active.tripId)}){Text("Trip evidence")}
                 TextButton(onClick=sos){Text("Roadside assistance")}
                 TextButton(onClick={offline(active.tripId)},enabled=active.tripId.isNotBlank()){Text("Offline safety")}
-                Button(onClick={confirmEnd=true},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("End trip")}
+                OutlinedButton(onClick={confirmEnd=true},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("End trip")}
             }}
         }
         if(filter=="All"||filter=="Planned"){

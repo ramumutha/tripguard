@@ -17,6 +17,7 @@ import com.spenmer.tripguard.domain.*
 internal fun RouteExperience(origin:String,destination:String,stopsText:String,preference:String,distance:String,advanceKm:Int,busy:Boolean,events:List<TripEventRow>,saveStop:(OfflineStop,()->Unit)->Unit,tripId:String,vehicleId:String,samples:List<TelemetryRow>,readObd:()->Unit,history:()->Unit,sos:()->Unit,record:(String,String,()->Unit)->Unit){
     val context=LocalContext.current
     val stops=RouteLinks.stops(stopsText)
+    var section by rememberSaveable{mutableStateOf("Route")}
     var area by rememberSaveable{mutableStateOf(destination)}
     var progress by rememberSaveable{mutableStateOf("")}
     var stopDistance by rememberSaveable{mutableStateOf("")}
@@ -34,7 +35,8 @@ internal fun RouteExperience(origin:String,destination:String,stopsText:String,p
     }
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         item{Text("Route and stops",style=MaterialTheme.typography.headlineSmall);Text("Prepare while parked. External navigation is separate from TripGuard.")}
-        item{OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        item{Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("Route","Stops","Vehicle").forEach{label->FilterChip(selected=section==label,onClick={section=label},label={Text(label)},modifier=Modifier.weight(1f))}}}
+        if(section=="Route")item{OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text(origin.ifBlank{"Origin unavailable"},style=MaterialTheme.typography.titleMedium)
             stops.forEach{Text("Stop: "+it)}
             Text(destination,style=MaterialTheme.typography.titleLarge)
@@ -44,7 +46,8 @@ internal fun RouteExperience(origin:String,destination:String,stopsText:String,p
             if(stops.size>3)Text("External handoff supports up to three intermediate stops. Your saved plan is retained.")
             Button(onClick={request(GoogleMapHandoff.directions(origin,destination,stops,preference=="Avoid tolls"),"MAP_HANDOFF_REQUESTED","User requested external directions for saved itinerary. Route, navigation and arrival not verified.")},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Open directions in Maps")}
         }}}
-        item{JourneyDiagnosticPanel(tripId,vehicleId,events,samples,busy,readObd,history,{request(GoogleMapHandoff.area(RouteFacility.GARAGE,area),"FACILITY_SEARCH_REQUESTED","User requested garage area search from diagnostic review. No facility result verified.")},sos)}
+        if(section=="Vehicle")item{JourneyDiagnosticPanel(tripId,vehicleId,events,samples,busy,readObd,history,{request(GoogleMapHandoff.area(RouteFacility.GARAGE,area),"FACILITY_SEARCH_REQUESTED","User requested garage area search from diagnostic review. No facility result verified.")},sos)}
+        if(section=="Stops"){
         item{Text("Facilities near a planned area",style=MaterialTheme.typography.titleLarge);Text("Search around a named area, not verified places along the route. Opening hours, distance and availability must be checked in Maps.")}
         item{OutlinedTextField(area,{area=it.take(120)},label={Text("Town or planned stop")},singleLine=true,modifier=Modifier.fillMaxWidth())}
         items(RouteFacility.entries){category->OutlinedButton(onClick={request(GoogleMapHandoff.area(category,area),"FACILITY_SEARCH_REQUESTED","User requested external area search: "+category.label+". No facility result verified.")},enabled=area.isNotBlank()&&!busy,modifier=Modifier.fillMaxWidth()){Text(category.label)}}
@@ -52,6 +55,9 @@ internal fun RouteExperience(origin:String,destination:String,stopsText:String,p
             request(GoogleMapHandoff.nearby(category,fix,android.os.SystemClock.elapsedRealtime()),"FACILITY_SEARCH_REQUESTED","User requested external current-location facility search: "+category.label+". Coordinates not stored in trip evidence.")
             if(pendingUrl!=null)pendingFix=fix
         }}
+        item{OfflineStopPanel(events,busy,saveStop)}
+        }
+        if(section=="Route"){
         item{OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text("Manual advance review",style=MaterialTheme.typography.titleMedium)
             Text("Reminder preference: "+advanceKm+" km. Enter distances from the same itinerary origin while parked. This is not GPS or automatic route guidance.")
@@ -61,8 +67,8 @@ internal fun RouteExperience(origin:String,destination:String,stopsText:String,p
             Button(onClick={record("MANUAL_ADVANCE_REVIEW","User-entered progress and stop distance indicate "+String.format(java.util.Locale.US,"%.1f",ahead)+" km ahead; not GPS verified."){notice="Manual review recorded."}},enabled=ahead!=null&&!busy){Text("Record manual review")}
         }}}
         if((context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)item{AdvisoryPreviewPanel(advanceKm)}
-        item{OfflineStopPanel(events,busy,saveStop)}
         item{OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text("Offline availability",style=MaterialTheme.typography.titleMedium);Text("Saved itinerary: on device. Map tiles, routing and facility results: not downloaded by TripGuard. Prepare offline maps separately and verify coverage before departure.")}}}
+        }
         if(notice.isNotBlank())item{Text(notice)}
     }
     pendingUrl?.let{url->AlertDialog(onDismissRequest={pendingUrl=null},title={Text("Open external Maps?")},text={Text("The route, area or current GPS coordinates you selected will be shared with the external map service. TripGuard cannot verify results or offline coverage.")},confirmButton={TextButton(onClick={

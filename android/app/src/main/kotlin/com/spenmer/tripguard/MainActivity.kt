@@ -166,7 +166,7 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
                 if (page != Page.RESCUE && page != Page.WELCOME && !vm.ready) {
                     Column(Modifier.padding(16.dp)) { Text("Local storage is loading or unavailable."); if (vm.failure != null) Text("Restart the app to retry.") }
                 } else when(page) {
-                    Page.HOME -> ConsumerHome(profile, defaultVehicle, vm.journey, vm.completedJourneys, navigate, { selectedId = defaultVehicle?.id; inspectionTrip = ""; inspectionPhase = "VEHICLE"; page = Page.INSPECTION }, vm.plans)
+                    Page.HOME -> ConsumerHome(profile, defaultVehicle, vm.journey, vm.completedJourneys, navigate, { selectedId = defaultVehicle?.id; inspectionTrip = ""; inspectionPhase = "VEHICLE"; page = Page.INSPECTION }, vm.plans,{planId=UUID.randomUUID().toString();page=Page.PLAN},{evidenceTrip=it;page=Page.ROUTE})
                     Page.FEATURES -> FeatureCatalogue(openFeature)
                     Page.FEATURE -> FeaturePreview(feature, openFeature) { page = Page.FEATURES }
                     Page.GARAGE -> ConsumerVehicles(vm.vehicleRows, defaultVehicle?.id, { updateProfile(profile.copy(defaultVehicleId = it)) }, { returnTo = Page.GARAGE; editingId = null; page = Page.ADD }, { returnTo = Page.GARAGE; page = Page.RC_CAPTURE }, { returnTo = Page.GARAGE; editingId = it.id; page = Page.ADD }, { selectedId = it.id; inspectionTrip = ""; inspectionPhase = "VEHICLE"; page = Page.INSPECTION }, { selectedId = it.id; page = Page.HISTORY })

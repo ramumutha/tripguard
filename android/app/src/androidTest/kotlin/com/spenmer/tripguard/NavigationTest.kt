@@ -108,6 +108,22 @@ class NavigationTest {
         rule.onNodeWithText("Application settings").performClick()
         rule.onNodeWithText("Default trip vehicle").assertExists()
     }
+    @Test fun homePrimaryActionOpensPlannerDirectly() {
+        enterLocalMode()
+        scrollTo("Plan a new trip")
+        rule.onNodeWithText("Plan a new trip").performClick()
+        rule.onNodeWithText("Plan a journey").assertExists()
+    }
+    @Test fun tripFiltersExposeDistinctLifecycleSections() {
+        enterLocalMode()
+        rule.onNodeWithText("Trips").performClick()
+        rule.onNodeWithText("Planned").performClick()
+        rule.onNodeWithText("Planned trips").assertExists()
+        rule.onNodeWithText("Current trip").assertDoesNotExist()
+        rule.onNodeWithText("Past").performClick()
+        rule.onNodeWithText("Completed trips").assertExists()
+        rule.onNodeWithText("Planned trips").assertDoesNotExist()
+    }
     @Test fun garageAllowsAddingVehicle() {
         enterLocalMode()
         scrollTo("Manage vehicles")

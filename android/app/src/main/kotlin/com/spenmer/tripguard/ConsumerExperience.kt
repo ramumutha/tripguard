@@ -33,8 +33,19 @@ private fun WhitePanel(content:@Composable ColumnScope.()->Unit) {
 }
 
 @Composable
-internal fun ConsumerHome(profile:ConsumerProfile,vehicle:VehicleRow?,active:JourneyRow?,history:List<CompletedJourneyRow>,navigate:(Page)->Unit,inspect:()->Unit,plans:List<PlannedTripRow>) {
+internal fun ConsumerHome(profile:ConsumerProfile,vehicle:VehicleRow?,active:JourneyRow?,history:List<CompletedJourneyRow>,navigate:(Page)->Unit,inspect:()->Unit,plans:List<PlannedTripRow>,newTrip:()->Unit,openRoute:(String)->Unit) {
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        item { Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF1E293B))) {
+            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Text(if(active==null) "YOUR NEXT ADVENTURE" else "CURRENT TRIP · LOCAL RECORD",color=Color(0xFFC7D2FE),style=MaterialTheme.typography.labelMedium)
+                Text(active?.destination ?: "Where are we going?",color=Color.White,style=MaterialTheme.typography.headlineSmall)
+                Text(if(active==null) "Plan your route, review precautions and prepare for departure." else "From "+active.origin.ifBlank{"Unknown origin"},color=Color(0xFFE2E8F0))
+                Button(onClick={if(active==null)newTrip() else navigate(Page.JOURNEY)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=RoundedCornerShape(8.dp)){Text(if(active==null)"Plan a new trip" else "View current trip")}
+                if(active!=null&&active.tripId.isNotBlank())OutlinedButton(onClick={openRoute(active.tripId)},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.outlinedButtonColors(contentColor=Color.White)){Text("Route and stops")}
+                Text("Navigation and live telemetry not connected",color=Color(0xFFC7D2FE),style=MaterialTheme.typography.labelSmall)
+            }
+        } }
+        if(active==null && plans.isNotEmpty())item{WhitePanel{Text("Upcoming trip",style=MaterialTheme.typography.titleMedium);Text(plans.first().destination);Text(plans.first().departure.ifBlank{"Departure not set"});TextButton(onClick={navigate(Page.JOURNEY)}){Text("View planned trips")}}}
         item { WhitePanel {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 TripNavIcon(Page.GARAGE); Spacer(Modifier.width(10.dp))
@@ -42,16 +53,6 @@ internal fun ConsumerHome(profile:ConsumerProfile,vehicle:VehicleRow?,active:Jou
                 TextButton(onClick={navigate(Page.GARAGE)}){Text("Manage vehicles")}
             }
         } }
-        item { Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF1E293B))) {
-            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                Text(if(active==null) "YOUR NEXT ADVENTURE" else "CURRENT TRIP · LOCAL RECORD",color=Color(0xFFC7D2FE),style=MaterialTheme.typography.labelMedium)
-                Text(active?.destination ?: "Where are we going?",color=Color.White,style=MaterialTheme.typography.headlineSmall)
-                Text(if(active==null) "Plan your route, review precautions and prepare for departure." else "From "+active.origin.ifBlank{"Unknown origin"},color=Color(0xFFE2E8F0))
-                Button(onClick={navigate(Page.JOURNEY)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=RoundedCornerShape(8.dp)){Text(if(active==null)"Plan a new trip" else "View current trip")}
-                Text("Navigation and live telemetry not connected",color=Color(0xFFC7D2FE),style=MaterialTheme.typography.labelSmall)
-            }
-        } }
-        if(active==null && plans.isNotEmpty())item{WhitePanel{Text("Upcoming trip",style=MaterialTheme.typography.titleMedium);Text(plans.first().destination);Text(plans.first().departure.ifBlank{"Departure not set"});TextButton(onClick={navigate(Page.JOURNEY)}){Text("View planned trips")}}}
         item { Text("Travel essentials",style=MaterialTheme.typography.titleLarge) }
         item { Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             OutlinedCard(modifier=Modifier.weight(1f),onClick=inspect){Column(Modifier.padding(12.dp)){TripNavIcon(Page.HISTORY);Text("Pre-trip check",style=MaterialTheme.typography.titleMedium);Text("Manual safety observations",style=MaterialTheme.typography.bodySmall)}}
