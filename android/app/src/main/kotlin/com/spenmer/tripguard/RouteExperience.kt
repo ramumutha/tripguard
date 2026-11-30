@@ -22,12 +22,15 @@ internal fun RouteExperience(origin:String,destination:String,stopsText:String,p
     var stopDistance by rememberSaveable{mutableStateOf("")}
     var notice by remember{mutableStateOf("")}
     var pendingUrl by remember{mutableStateOf<String?>(null)}
+    var pendingFix by remember{mutableStateOf<GeoFix?>(null)}
+    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle){val observer=androidx.lifecycle.LifecycleEventObserver{_,event->if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP){pendingUrl=null;pendingFix=null}};lifecycle.addObserver(observer);onDispose{lifecycle.removeObserver(observer)}}
     var pendingKind by remember{mutableStateOf("")}
     var pendingDetail by remember{mutableStateOf("")}
     val ahead=PlannedDistanceGuidance.aheadKm(progress.toDoubleOrNull()?:Double.NaN,stopDistance.toDoubleOrNull()?:Double.NaN,advanceKm)
     fun request(url:String?,kind:String,detail:String){
         if(url==null){notice="Route or search cannot be opened with these inputs. Review the saved plan.";return}
-        pendingUrl=url;pendingKind=kind;pendingDetail=detail
+        pendingFix=null;pendingUrl=url;pendingKind=kind;pendingDetail=detail
     }
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         item{Text("Route and stops",style=MaterialTheme.typography.headlineSmall);Text("Prepare while parked. External navigation is separate from TripGuard.")}
@@ -39,11 +42,15 @@ internal fun RouteExperience(origin:String,destination:String,stopsText:String,p
             Text("Route preference: "+preference)
             if(preference=="Prefer highways")Text("Highway preference is not automatically applied in the external map.")
             if(stops.size>3)Text("External handoff supports up to three intermediate stops. Your saved plan is retained.")
-            Button(onClick={request(RouteLinks.directions(origin,destination,stops,preference=="Avoid tolls"),"MAP_HANDOFF_REQUESTED","User requested external directions for saved itinerary. Route, navigation and arrival not verified.")},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Open directions in Maps")}
+            Button(onClick={request(GoogleMapHandoff.directions(origin,destination,stops,preference=="Avoid tolls"),"MAP_HANDOFF_REQUESTED","User requested external directions for saved itinerary. Route, navigation and arrival not verified.")},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Open directions in Maps")}
         }}}
         item{Text("Facilities near a planned area",style=MaterialTheme.typography.titleLarge);Text("Search around a named area, not verified places along the route. Opening hours, distance and availability must be checked in Maps.")}
         item{OutlinedTextField(area,{area=it.take(120)},label={Text("Town or planned stop")},singleLine=true,modifier=Modifier.fillMaxWidth())}
-        items(RouteFacility.entries){category->OutlinedButton(onClick={request(RouteLinks.facility(category,area),"FACILITY_SEARCH_REQUESTED","User requested external area search: "+category.label+". No facility result verified.")},enabled=area.isNotBlank()&&!busy,modifier=Modifier.fillMaxWidth()){Text(category.label)}}
+        items(RouteFacility.entries){category->OutlinedButton(onClick={request(GoogleMapHandoff.area(category,area),"FACILITY_SEARCH_REQUESTED","User requested external area search: "+category.label+". No facility result verified.")},enabled=area.isNotBlank()&&!busy,modifier=Modifier.fillMaxWidth()){Text(category.label)}}
+        item{RouteLocationPanel(busy){category,fix->
+            request(GoogleMapHandoff.nearby(category,fix,android.os.SystemClock.elapsedRealtime()),"FACILITY_SEARCH_REQUESTED","User requested external current-location facility search: "+category.label+". Coordinates not stored in trip evidence.")
+            if(pendingUrl!=null)pendingFix=fix
+        }}
         item{OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text("Manual advance review",style=MaterialTheme.typography.titleMedium)
             Text("Reminder preference: "+advanceKm+" km. Enter distances from the same itinerary origin while parked. This is not GPS or automatic route guidance.")
@@ -55,8 +62,9 @@ internal fun RouteExperience(origin:String,destination:String,stopsText:String,p
         item{OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text("Offline availability",style=MaterialTheme.typography.titleMedium);Text("Saved itinerary: on device. Map tiles, routing and facility results: not downloaded by TripGuard. Prepare offline maps separately and verify coverage before departure.")}}}
         if(notice.isNotBlank())item{Text(notice)}
     }
-    pendingUrl?.let{url->AlertDialog(onDismissRequest={pendingUrl=null},title={Text("Open external Maps?")},text={Text("The route or area you entered will be shared with the external map service. TripGuard cannot verify results or offline coverage.")},confirmButton={TextButton(onClick={
-        val kind=pendingKind;val detail=pendingDetail;pendingUrl=null
-        record(kind,detail){try{context.startActivity(Intent(Intent.ACTION_VIEW,url.toUri()))}catch(_:Exception){notice="No available map or browser handler."}}
+    pendingUrl?.let{url->AlertDialog(onDismissRequest={pendingUrl=null},title={Text("Open external Maps?")},text={Text("The route, area or current GPS coordinates you selected will be shared with the external map service. TripGuard cannot verify results or offline coverage.")},confirmButton={TextButton(onClick={
+        val kind=pendingKind;val detail=pendingDetail;val fix=pendingFix;pendingUrl=null;pendingFix=null
+        if(fix!=null&&!NavigationFixPolicy.usable(fix,android.os.SystemClock.elapsedRealtime()))notice="Location expired. Request again."
+        else record(kind,detail){if(!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))notice="Map handoff cancelled when app left foreground." else if(fix!=null&&!NavigationFixPolicy.usable(fix,android.os.SystemClock.elapsedRealtime()))notice="Location expired. Request again." else try{context.startActivity(Intent(Intent.ACTION_VIEW,url.toUri()))}catch(_:Exception){notice="No available map or browser handler."}}
     },enabled=!busy){Text("Continue")}},dismissButton={TextButton(onClick={pendingUrl=null}){Text("Cancel")}})}
 }

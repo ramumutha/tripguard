@@ -103,3 +103,9 @@ Trip-context route/stops screen for planned and active journeys; consented exter
 
 ## N1 navigation interrupted qualification
 Operator 4e1c3f0: governed JDK25/Gradle9.7 PASS, domain test task completed, app and instrumentation APK compilation/assembly completed. Connected test installation failed with shell timeout and missing activity/package services; zero instrumentation tests executed. 18m13s, exit 1. No confirmed application defect. Retain 48/48 verified baseline. Repository recovery script separates lint and instrumentation, limits Gradle workers, bounds ADB health probes, cold-restarts only existing AVD if needed, preserves schema and checks test counts. Local execution pending; underlying emulator root cause unconfirmed. No CI/main merge.
+
+## N1 qualification — 2026-11-30
+Operator receipt 09cab78 (Android source 4e1c3f0): 33/33 domain retained; 24/24 instrumentation executed, zero failures/skips; 57/57 total. Lint PASS 3m05s, instrumentation PASS 3m54s, Room V7 unchanged, install and foreground PASS. No data wipe. One shell property timeout warning persists; root cause not established. Recovery helper locally qualified.
+
+## N2 foreground GPS and provider boundary candidate
+Explicit one-shot precise GPS, 30s UI timeout, lifecycle cancellation, no background tracking, freshness 60s/accuracy <=100m engineering limits. Named-area fallback; six current-location facility searches via consented Google Maps handoff, coordinate evidence deliberately excluded. Provider-independent external handoff interface only, not embedded routing SDK. Six domain tests added, 39 domain +24 instrumentation=63 target NOT RUN. Room V7 unchanged. Validation script derived from qualified N1 recovery script; local validation pending. Actual route geometry/progress, off-route detection, offline packs and physical OBD remain pending. No CI/main merge or paid services.
