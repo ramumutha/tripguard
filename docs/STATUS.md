@@ -118,3 +118,9 @@ Provider-independent road geometry contract, expiry and dense-segment validation
 
 ## N4 offline facility notebook candidate — 2026-11-30
 Combined N3/N4 validation pending; preserve N2 63/63 baseline. User-authored trip-linked facility notes stored locally as append-only USER events, accessible without network; category/name/area/note/timestamp, seven-day review flag, archive/clear behavior. No provider facility cache or map download. Provider pack metadata and checksum comparison policy authored only; no downloader, verified files, license or routing claim. Eight JVM and two instrumentation tests added, combined target 57 domain +26 instrumentation=83 NOT RUN. Room V7 unchanged. Simulation and emulator testing precede real-road release qualification. No CI/main merge or paid integration.
+
+## N3/N4 qualification — 2026-11-30
+Operator receipt f9740de: 57/57 domain +26/26 instrumentation=83/83 PASS, zero failed/skipped; lint, assembly, Room V7 unchanged, install and foreground PASS. No restart or data wipe. Prior redundant Kotlin warning absent from supplied build log.
+
+## N5 advance guidance simulation candidate
+Session-local route advisory evaluator with route identity, two forward fixes, freshness, bounds and one advisory per stop ID. Synthetic replay only in debug UI; explicit user-requested Android TTS preview selects installed non-network English voice, stops on background/disposal, reports queued not delivered. No synthetic trip evidence, live alerts, production provider or background tracking. Ten new domain tests; 67 domain +26 instrumentation=93 target NOT RUN. Offline audio playback manual check pending, real route/stop provenance and persistent live deduplication required before release. Room V7 unchanged. No paid services, CI or main merge.
