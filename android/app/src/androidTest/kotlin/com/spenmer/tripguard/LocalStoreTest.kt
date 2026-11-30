@@ -78,6 +78,36 @@ class LocalStoreTest {
         Unit
     }
 
+    @Test fun offlineStopNotesRetainTripHistory() = runBlocking {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        withDatabase(Room.inMemoryDatabaseBuilder(context,LocalDatabase::class.java).build()){db->
+            val dao=db.dao()
+            val plan=PlannedTripRow("offline-trip","Origin","Destination","v1","Test car","","","Mixed","","No preference")
+            dao.savePlanWithEvidence(plan,10)
+            val note=com.spenmer.tripguard.domain.OfflineStop(com.spenmer.tripguard.domain.RouteFacility.GARAGE,"Test garage","Test area","User note",20)
+            dao.saveOfflineStop(plan.id,note)
+            dao.beginPlan(plan,30)
+            dao.end(40)
+            val event=dao.tripEvents(plan.id).first().single{it.kind=="OFFLINE_STOP_NOTE"}
+            assertEquals(note,event.offlineStop())
+            assertTrue(runCatching{dao.saveOfflineStop(plan.id,note)}.isFailure)
+            dao.clearAll()
+            assertTrue(dao.tripEvents(plan.id).first().isEmpty())
+        }
+        Unit
+    }
+    @Test fun offlineStopRejectsInvalidInput() = runBlocking {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        withDatabase(Room.inMemoryDatabaseBuilder(context,LocalDatabase::class.java).build()){db->
+            val dao=db.dao()
+            val plan=PlannedTripRow("offline-trip","Origin","Destination","v1","Test car","","","Mixed","","No preference")
+            dao.savePlanWithEvidence(plan,10)
+            val note=com.spenmer.tripguard.domain.OfflineStop(com.spenmer.tripguard.domain.RouteFacility.GARAGE,"","Test area","",20)
+            assertTrue(runCatching{dao.saveOfflineStop(plan.id,note)}.isFailure)
+            assertEquals(1,dao.tripEvents(plan.id).first().size)
+        }
+        Unit
+    }
     @Test fun routeActionsRetainPhaseAndArchive() = runBlocking {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         withDatabase(Room.inMemoryDatabaseBuilder(context,LocalDatabase::class.java).build()){db->

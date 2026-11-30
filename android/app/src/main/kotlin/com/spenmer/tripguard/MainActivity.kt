@@ -103,6 +103,7 @@ class TripGuardViewModel(application: Application) : AndroidViewModel(applicatio
     fun beginPlan(plan: PlannedTripRow) = change { check(vehicles.any { it.id == plan.vehicleId }); dao.beginPlan(plan, System.currentTimeMillis()) }
     fun deletePlan(id: String) = change { dao.deletePlan(id) }
     fun tripEvents(id:String) = dao.tripEvents(id)
+    fun saveOfflineStop(id:String,note:OfflineStop,after:()->Unit) = change(after){dao.saveOfflineStop(id,note)}
     fun telemetry(id:String) = dao.telemetry(id)
     internal fun saveDiagnosticSnapshot(tripId:String,vehicleId:String,phase:String,snapshot:ObdSnapshot,after:()->Unit) = change(after){
         val now=System.currentTimeMillis()
@@ -188,7 +189,7 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
                         val plan=vm.plans.firstOrNull{it.id==evidenceTrip}
                         val active=vm.journey?.takeIf{it.tripId==evidenceTrip}
                         if(plan==null&&active==null) Text("Trip unavailable")
-                        else key(evidenceTrip) { RouteExperience(plan?.origin ?: active!!.origin,plan?.destination ?: active!!.destination,plan?.stops ?: active!!.stops,plan?.routePreference ?: active!!.routePreference,plan?.distanceKm ?: active!!.distanceKm,profile.advanceKm,vm.busy){kind,detail,after->vm.recordRouteAction(evidenceTrip,kind,detail,after)} }
+                        else key(evidenceTrip) { val routeEvents by remember(evidenceTrip){vm.tripEvents(evidenceTrip)}.collectAsState(initial=emptyList()); RouteExperience(plan?.origin ?: active!!.origin,plan?.destination ?: active!!.destination,plan?.stops ?: active!!.stops,plan?.routePreference ?: active!!.routePreference,plan?.distanceKm ?: active!!.distanceKm,profile.advanceKm,vm.busy,routeEvents,{note,after->vm.saveOfflineStop(evidenceTrip,note,after)}){kind,detail,after->vm.recordRouteAction(evidenceTrip,kind,detail,after)} }
                     }
                     Page.OFFLINE -> OfflineSafety(evidenceTrip, vm.busy, {vm.reviewOffline(evidenceTrip)}, {page=Page.RESCUE})
                     Page.SUBSCRIPTION -> SubscriptionPreview()

@@ -115,3 +115,6 @@ Operator receipt 2839307: 39/39 domain and 24/24 instrumentation = 63/63 PASS, z
 
 ## N3 route geometry engine candidate
 Provider-independent road geometry contract, expiry and dense-segment validation, approximate along-polyline progress, offset classification, ambiguous overlapping route rejection and bounded forward movement check. Synthetic fixtures only in tests. No live road provider, route calculation, continuous GPS matching or automatic alert enabled; caller must ensure same route identity across fixes. Ten new domain tests, 49 domain +24 instrumentation=73 target NOT RUN. Room V7 unchanged. No paid service, CI or main merge.
+
+## N4 offline facility notebook candidate — 2026-11-30
+Combined N3/N4 validation pending; preserve N2 63/63 baseline. User-authored trip-linked facility notes stored locally as append-only USER events, accessible without network; category/name/area/note/timestamp, seven-day review flag, archive/clear behavior. No provider facility cache or map download. Provider pack metadata and checksum comparison policy authored only; no downloader, verified files, license or routing claim. Eight JVM and two instrumentation tests added, combined target 57 domain +26 instrumentation=83 NOT RUN. Room V7 unchanged. Simulation and emulator testing precede real-road release qualification. No CI/main merge or paid integration.

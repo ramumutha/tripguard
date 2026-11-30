@@ -79,6 +79,16 @@ abstract class LocalDao {
     @Insert protected abstract suspend fun appendEvent(event:TripEventRow)
     @Query("SELECT * FROM planned_trips WHERE id = :id") protected abstract suspend fun planById(id:String):PlannedTripRow?
     @Query("DELETE FROM trip_events") protected abstract suspend fun clearEvents()
+    @Transaction open suspend fun saveOfflineStop(tripId:String,note:OfflineStop) {
+        check(OfflineNotePolicy.valid(note))
+        val plan=planById(tripId)
+        val active=activeJourney()?.takeIf{it.tripId==tripId}
+        val vehicle=plan?.vehicleId ?: active?.vehicleId ?: error("Trip unavailable")
+        check(tripId.isNotBlank()&&vehicle.isNotBlank())
+        // Existing append-only evidence store; user-authored notes remain distinguishable from provider results.
+        val detail=org.json.JSONObject().put("category",note.category.name).put("name",note.name).put("area",note.area).put("note",note.note).toString()
+        appendEvent(TripEventRow(tripId=tripId,vehicleId=vehicle,phase=if(plan!=null)"BEFORE" else "DURING",kind="OFFLINE_STOP_NOTE",source="USER",recordedAt=note.savedAt,detail=detail))
+    }
     @Transaction open suspend fun recordRouteAction(tripId:String,kind:String,detail:String,now:Long) {
         val plan=planById(tripId)
         val active=activeJourney()?.takeIf{it.tripId==tripId}
