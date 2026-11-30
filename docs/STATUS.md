@@ -133,3 +133,9 @@ Operator receipt 201df1c: 67/67 domain +26/26 instrumentation=93/93 PASS, zero f
 
 ## N6 integrated stationary journey review candidate
 Route workspace displays actual stored before/during readings by trip and vehicle, validates supported metric/unit/range/source/time, excludes simulation, labels historical observations and latest stored-code review. Stationary OBD, user-confirmed garage area search, evidence and emergency assistance accessible from same workspace. No inferred safety score, live fusion or automatic intervention. Eight domain tests added; 75 domain +26 instrumentation=101 target NOT RUN. Room V7 unchanged. Actual provider routing, physical OBD and audible voice qualification pending. No paid service, CI or main merge.
+
+## N6 qualification — 2026-11-30
+Operator receipt 6f4ea1d: 75/75 domain +26/26 instrumentation=101/101 PASS, zero failed/skipped; assembly 44s, lint 50s, instrumentation 2m08s, Room V7 unchanged, install and foreground PASS. No wipe. Physical adapter and visual acceptance pending.
+
+## N7 integrated simulation qualification candidate
+Three new isolated in-memory Room instrumentation lifecycle scenarios and four cross-component JVM replay scenarios. Preparation, note persistence, decoded synthetic adapter response, diagnostic comparison, route request, advisory replay, archive, unavailable inputs, trip isolation, rejection and clear behavior. No synthetic production records, actual GPS, network, external app launch, audible playback or road qualification. 79 domain +29 instrumentation=108 target NOT RUN. No production source or schema change. Next: execute combined regression then manual emulator visual/audio and provider/release gates. No CI/main merge.
