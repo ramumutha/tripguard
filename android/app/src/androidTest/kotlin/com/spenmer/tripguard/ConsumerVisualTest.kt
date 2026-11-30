@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -27,8 +26,9 @@ class ConsumerVisualTest {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val folder=File(context.filesDir,"u3-visual")
         check(folder.isDirectory||folder.mkdirs())
-        val bitmap=rule.onRoot().captureToImage().asAndroidBitmap()
-        File(folder,name+".png").outputStream().use{check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
+        val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
+        val bitmap=checkNotNull(automation.takeScreenshot()){ "Display screenshot unavailable" }
+        try { File(folder,name+".png").outputStream().use{check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))} } finally { bitmap.recycle() }
     }
     private fun scroll(text:String){rule.onNode(hasScrollAction()).performScrollToNode(hasText(text))}
     @Test fun welcomeScreenshot(){

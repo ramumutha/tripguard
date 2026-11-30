@@ -157,3 +157,6 @@ Operator receipt da5e827: 79/79 domain +34/34 instrumentation=113/113 PASS, zero
 
 ## U3 isolated screen and screenshot candidate
 Shared production theme extracted unchanged for component tests. Eight new Compose interaction tests with in-memory fixtures and callback assertions; twelve actual screen-content PNG captures targeted. No persistent fixture writes to user records, real provider actions or external launches. Captures omit activity shell/navigation chrome; visual acceptance requires manual review, not pixel comparison. 79 domain +42 instrumentation=121 target NOT RUN. Script exports PNGs from app-private test evidence using run-as and verifies expected files. No schema change, CI, paid services or main merge.
+
+## U3 screenshot recovery candidate
+Operator receipt dd1c25f: domain task up-to-date; APK assembly 59s and lint 42s PASS; 37/42 instrumentation passed, five failed at PixelCopy screenshot capture, no export/runtime gate reached. Prior 113/113 baseline remains qualified. Replace window PixelCopy with instrumentation UiAutomation display screenshot (includes system chrome). Rerun only ConsumerVisualTest class (8 tests), preserving 34 unaffected instrumentation results and 79 domain XML. Screenshot results and visual review pending; no production code change.
