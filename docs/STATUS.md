@@ -127,3 +127,9 @@ Session-local route advisory evaluator with route identity, two forward fixes, f
 
 ## N5 compilation correction — 2026-11-30
 Operator receipt 9235f71: JDK25/Gradle9.7 and API37 health PASS; domain test task BUILD SUCCESSFUL (24s), exact XML count not yet supplied. Application compilation failed at RouteExperience.kt:62 unresolved BuildConfig because generation not enabled. Replace reference with installed application's FLAG_DEBUGGABLE check; preserve debug-only simulation restriction, no Gradle configuration change. No instrumentation executed. Recovery script reuses domain XML evidence after checking 67/67, runs remaining incremental assembly/lint/instrumentation. Prior 83/83 fully verified baseline retained; 93 target pending. No CI/main merge.
+
+## N5 qualification — 2026-11-30
+Operator receipt 201df1c: 67/67 domain +26/26 instrumentation=93/93 PASS, zero failures/skips. Incremental assembly 40s, lint 1m06s, instrumentation 3m47s, Room V7 unchanged, installation and foreground PASS, no wipe. Audible voice preview not verified.
+
+## N6 integrated stationary journey review candidate
+Route workspace displays actual stored before/during readings by trip and vehicle, validates supported metric/unit/range/source/time, excludes simulation, labels historical observations and latest stored-code review. Stationary OBD, user-confirmed garage area search, evidence and emergency assistance accessible from same workspace. No inferred safety score, live fusion or automatic intervention. Eight domain tests added; 75 domain +26 instrumentation=101 target NOT RUN. Room V7 unchanged. Actual provider routing, physical OBD and audible voice qualification pending. No paid service, CI or main merge.

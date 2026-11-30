@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.spenmer.tripguard.domain.*
 
 @Composable
-internal fun RouteExperience(origin:String,destination:String,stopsText:String,preference:String,distance:String,advanceKm:Int,busy:Boolean,events:List<TripEventRow>,saveStop:(OfflineStop,()->Unit)->Unit,record:(String,String,()->Unit)->Unit){
+internal fun RouteExperience(origin:String,destination:String,stopsText:String,preference:String,distance:String,advanceKm:Int,busy:Boolean,events:List<TripEventRow>,saveStop:(OfflineStop,()->Unit)->Unit,tripId:String,vehicleId:String,samples:List<TelemetryRow>,readObd:()->Unit,history:()->Unit,sos:()->Unit,record:(String,String,()->Unit)->Unit){
     val context=LocalContext.current
     val stops=RouteLinks.stops(stopsText)
     var area by rememberSaveable{mutableStateOf(destination)}
@@ -44,6 +44,7 @@ internal fun RouteExperience(origin:String,destination:String,stopsText:String,p
             if(stops.size>3)Text("External handoff supports up to three intermediate stops. Your saved plan is retained.")
             Button(onClick={request(GoogleMapHandoff.directions(origin,destination,stops,preference=="Avoid tolls"),"MAP_HANDOFF_REQUESTED","User requested external directions for saved itinerary. Route, navigation and arrival not verified.")},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Open directions in Maps")}
         }}}
+        item{JourneyDiagnosticPanel(tripId,vehicleId,events,samples,busy,readObd,history,{request(GoogleMapHandoff.area(RouteFacility.GARAGE,area),"FACILITY_SEARCH_REQUESTED","User requested garage area search from diagnostic review. No facility result verified.")},sos)}
         item{Text("Facilities near a planned area",style=MaterialTheme.typography.titleLarge);Text("Search around a named area, not verified places along the route. Opening hours, distance and availability must be checked in Maps.")}
         item{OutlinedTextField(area,{area=it.take(120)},label={Text("Town or planned stop")},singleLine=true,modifier=Modifier.fillMaxWidth())}
         items(RouteFacility.entries){category->OutlinedButton(onClick={request(GoogleMapHandoff.area(category,area),"FACILITY_SEARCH_REQUESTED","User requested external area search: "+category.label+". No facility result verified.")},enabled=area.isNotBlank()&&!busy,modifier=Modifier.fillMaxWidth()){Text(category.label)}}
