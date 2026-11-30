@@ -7,7 +7,8 @@ from urllib.error import URLError
 
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, JSONResponse
+from app.identity import IdentityStore, identity_router
 from fastapi.staticfiles import StaticFiles
 
 from app.schemas import (
@@ -32,6 +33,20 @@ from app.schemas import (
 from app.store import LocalJsonStore, mask_plate, normalize_plate, utc_now
 
 app = FastAPI(title="TripGuard Phase 1 API", version="2.0.0")
+
+app.include_router(identity_router(IdentityStore(Path(os.getenv("TRIPGUARD_IDENTITY_DB","data/identity.db")))))
+
+@app.middleware("http")
+async def legacy_preview_gate(request,call_next):
+    if request.url.path.startswith("/api/v1/"):
+        if os.getenv("TRIPGUARD_ENABLE_LEGACY_PREVIEW")!="1":
+            return JSONResponse(status_code=503,content={"detail":"Legacy unverified preview disabled"})
+        if request.client is None or request.client.host not in {"127.0.0.1","::1"}:
+            return JSONResponse(status_code=403,content={"detail":"Local preview only"})
+    response=await call_next(request)
+    if request.url.path.startswith("/api/v2/identity/"):response.headers["Cache-Control"]="no-store"
+    return response
+
 
 app.add_middleware(
     CORSMiddleware,
