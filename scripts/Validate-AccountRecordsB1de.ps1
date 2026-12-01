@@ -8,12 +8,23 @@ $Evidence='D:\Projects\tripguard-api-evidence'
 New-Item -ItemType Directory -Force $Evidence | Out-Null
 $Stamp=Get-Date -Format 'yyyyMMdd-HHmmss'
 $Log=Join-Path $Evidence "B1de-Backend-$Stamp.log"
-$previous=$ErrorActionPreference
+$psi=New-Object System.Diagnostics.ProcessStartInfo
+$psi.FileName=$TGBackendPython
+$psi.Arguments='-m unittest discover -s tests -p test_*.py -v'
+$psi.WorkingDirectory=(Get-Location).Path
+$psi.UseShellExecute=$false
+$psi.RedirectStandardOutput=$true
+$psi.RedirectStandardError=$true
+$process=[System.Diagnostics.Process]::Start($psi)
 try{
-    $ErrorActionPreference='Continue'
-    & $TGBackendPython -m unittest discover -s tests -p 'test_*.py' -v 2>&1 | Tee-Object -FilePath $Log
-    $exit=$LASTEXITCODE
-}finally{$ErrorActionPreference=$previous}
+    $stdout=$process.StandardOutput.ReadToEndAsync()
+    $stderr=$process.StandardError.ReadToEndAsync()
+    $process.WaitForExit()
+    $exit=$process.ExitCode
+    $receipt=$stdout.GetAwaiter().GetResult()+[Environment]::NewLine+$stderr.GetAwaiter().GetResult()
+    $receipt | Set-Content -LiteralPath $Log -Encoding UTF8
+    Write-Host $receipt
+}finally{$process.Dispose()}
 if($exit -ne 0){throw "Backend identity tests failed: $Log"}
 $receipt=Get-Content -LiteralPath $Log -Raw
 if($receipt -notmatch 'Ran 55 tests' -or $receipt -notmatch '(?m)^OK\s*$'){throw 'Unexpected test count or receipt'}

@@ -211,3 +211,9 @@ Operator receipt 9487f37: 95 domain +48 instrumentation PASS, 31 prior backend P
 
 ## B1d + B1e.1 bulk backend candidate
 Account-owned vehicle/trip CRUD, mandatory onboarded bearer session resolved inside transaction, no legacy import, cross-account references denied, planned/active/completed/cancelled lifecycle, one active trip per account, optimistic versions, idempotent creates, per-account cursor change feed and tombstones. Twenty-four new API tests; 55 backend target NOT RUN, 143 prior Android retained. SQLite additive tables only, no Room changes. Change history/idempotency retention, account deletion/export, production provider, Android offline queue/client integration, conflict resolution UI and distributed storage remain pending. No live sync or release claim. No dependency changes, CI or main merge.
+
+## B1d/B1e.1 qualification — 2026-12-01
+Operator receipt 3986378: 55/55 backend PASS in 87.486s, prior Android 143/143, cumulative 198. Starlette deprecation on stderr, not failure. Validation script now captures stdout/stderr as text through ProcessStartInfo, retains warnings and exit/receipt gates, no dependency churn.
+
+## B1e.2 account sync foundation candidate
+Separate private SQLite account cache, cursor and persistent create queue; atomic page application, tombstones, version checks, idempotent create queue keys, explicit conflict/rejection states, HTTPS create/feed transport and status classification. Twelve domain policy tests (107 total target), four isolated instrumentation storage tests (52 target in future combined run). No UI/session orchestration, update/delete outbox, offline authorization, encryption-at-rest qualification or live sync yet. No automatic access to preview records. Compile/lint and domain validation only in this batch; instrument tests authored not executed. Prior backend 55 and instrumentation 48 preserved. No Room changes or dependencies.
