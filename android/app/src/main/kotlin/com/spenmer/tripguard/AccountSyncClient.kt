@@ -7,7 +7,7 @@ import org.json.JSONObject
 import java.net.URI
 import javax.net.ssl.HttpsURLConnection
 
-internal class AccountSyncClient(private val base:String,private val clock:()->Long={System.currentTimeMillis()/1000}){
+internal class AccountSyncClient(private val base:String,private val clock:()->Long={System.currentTimeMillis()/1000}):SyncGateway{
     private val origin=IdentityTransportPolicy.endpoint(base,"profile")
     private suspend fun call(path:String,query:String?,method:String,session:IdentitySession,payload:String?=null,key:String?=null):Pair<Int, JSONObject?> = withContext(Dispatchers.IO){
         if(!IdentityTransportPolicy.validSession(session.token,session.expiresAt,clock()))throw IdentityFailure(401)
@@ -36,15 +36,31 @@ internal class AccountSyncClient(private val base:String,private val clock:()->L
             Pair(status,JSONObject(String(bytes,Charsets.UTF_8)))
         }finally{conn.disconnect()}
     }
-    suspend fun create(session:IdentitySession,item:AccountSyncStore.Pending):QueueDecision{
+    private suspend fun create(session:IdentitySession,item:AccountSyncStore.Pending):QueueDecision{
         require(AccountSyncPolicy.validKey(item.key)&&item.state=="PENDING")
         val path=if(item.kind==SyncKind.VEHICLE)"/api/v2/vehicles" else "/api/v2/trips"
         val (status,result)=call(path,null,"POST",session,item.payload,item.key)
         if(status in 200..299&&(!AccountSyncPolicy.validId(result?.optString("id").orEmpty())||result?.optInt("version")!=1))return QueueDecision.RETRY
         return AccountSyncPolicy.decision(status)
     }
+    override suspend fun send(session:IdentitySession,item:AccountSyncStore.Pending):QueueDecision{
+        if(item.action=="CREATE")return create(session,item)
+        val id=checkNotNull(item.recordId)
+        val version=checkNotNull(item.expectedVersion)
+        require(AccountSyncPolicy.validId(id)&&version in 1..2147483646&&item.state=="PENDING")
+        val path=(if(item.kind==SyncKind.VEHICLE)"/api/v2/vehicles/" else "/api/v2/trips/")+id
+        val value=JSONObject(item.payload)
+        val (status,result)=when(item.action){
+            "UPDATE"->call(path,null,"PUT",session,JSONObject().put("expected_version",version).put("value",value).toString())
+            "DELETE"->call(path,"expected_version="+version,"DELETE",session)
+            "TRANSITION"->call(path+"/transition",null,"POST",session,JSONObject().put("expected_version",version).put("state",value.getString("state")).toString())
+            else->error("Unknown operation")
+        }
+        if(status in 200..299&&(result?.optString("id")!=id||result.optInt("version")!=version+1))return QueueDecision.CONFLICT
+        return AccountSyncPolicy.decision(status)
+    }
     internal data class Page(val next:Long,val changes:List<SyncChange>,val more:Boolean)
-    suspend fun page(session:IdentitySession,after:Long):Page{
+    override suspend fun page(session:IdentitySession,after:Long):Page{
         require(after>=0)
         val (status,result)=call("/api/v2/sync/changes","after="+after+"&limit=50","GET",session)
         if(status!=200||result==null)throw IdentityFailure(status)

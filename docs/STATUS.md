@@ -220,3 +220,9 @@ Separate private SQLite account cache, cursor and persistent create queue; atomi
 
 ## B1e.2 compilation recovery — 2026-12-01
 Operator receipt c3818ca: environment PASS, domain Gradle task SUCCESS in 19s; assembly failed in AccountSyncClient.kt line 12 because generic closing bracket and assignment were adjacent (?>=), producing cascading parser errors. Domain XML count gate was not reached. Corrected whitespace in return type declaration. Resume script checks existing 107-test XML, then runs assembly and lint only, preserves schema. No new tests claimed; 198 prior verified baseline retained. Four storage instrumentation tests still pending; no backend or environment changes.
+
+## B1e.2 qualification — 2026-12-01
+Operator receipt ad8eb88: existing domain XML 107/107 PASS, assembly 42s, lint 1m38s PASS, Room V7 unchanged. Prior instrumentation 48 and backend 55, cumulative 210. Four storage tests pending.
+
+## B1e.3 synchronization orchestration candidate
+Separate sync SQLite additive v1-to-v2 migration, persistent versioned update/delete/transition queue, create key collision checks, HTTPS mutation transport, serialized bounded sync coordinator with session lease checks around network responses and conflict retention. AccountController exposes lease only for current verified session. No consumer UI wiring or offline authorization yet; conflict resolution is detection/retention, not interactive reconciliation. Four new coordinator instrumentation tests plus four pending storage tests; full target 107 domain +56 instrument +55 prior backend=218. NOT RUN. Existing Room V7 untouched. No dependencies or CI.

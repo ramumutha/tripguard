@@ -27,6 +27,12 @@ internal class AccountController(private val gateway:AccountGateway?,private val
     private var operation:Job?=null
     private var expiry:Job?=null
     val configured get()=gateway!=null
+    fun syncLease():SyncLease?{
+        val active=session?:return null
+        val owner=profile?.id?:return null
+        if(stage!=AccountStage.VERIFIED||!com.spenmer.tripguard.domain.IdentityTransportPolicy.validSession(active.token,active.expiresAt,clock()))return null
+        return SyncLease(owner,active)
+    }
     private fun clear(){
         expiry?.cancel();expiry=null;session=null;profile=null;stage=AccountStage.SIGNED_OUT;busy=false
     }
