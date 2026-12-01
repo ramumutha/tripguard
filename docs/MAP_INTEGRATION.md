@@ -10,3 +10,6 @@ Explicit opt-in TRIPGUARD_ENABLE_MAP_UPSTREAM=1, TRIPGUARD_MAP_UPSTREAM_ORIGIN a
 
 ## M1f consumer integration
 RouteExperience consumes injectable nullable road/facility gateways via CompositionLocal; normal application defaults null (no configured verified account map service). Explicit per-request route consent, GPS consent and foreground lifecycle clearing; facility results show source, freshness and straight-line distance. Existing external handoff remains available. No live provider, turn-by-turn progress or offline tiles activated; fixture panels and full Android regression require qualification.
+
+## C2 foreground progress
+Route estimate panel now mounts foreground GPS progress component. Explicit permission/start, two-fix advancement, approximate remaining geometry, off-route/ambiguous/stale and expired handling, optional offline English voice on route match loss. No coordinates persisted or uploaded by progress panel. No turn-by-turn directions, route-linked facility advisories, live provider or actual audio qualification. Stop on lifecycle exit. Domain trusted-stop advisory remains unconnected to real stops.

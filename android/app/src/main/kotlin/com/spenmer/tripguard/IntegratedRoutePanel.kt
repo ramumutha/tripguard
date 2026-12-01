@@ -34,7 +34,7 @@ internal fun IntegratedRoutePanel(request:RoadRouteRequest,gateway:RoadEstimateG
     OutlinedButton(onClick={consent=true},enabled=!busy&&!loading&&RoadEstimatePolicy.validRequest(request),modifier=Modifier.fillMaxWidth()){Text("Calculate road route")}
     if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
     if(notice.isNotBlank())Text(notice)
-    result?.let{RoadEstimatePanel(it,clock)}
+    result?.let{RoadEstimatePanel(it,clock);ForegroundRouteProgressPanel(it,5,clock)}
     if(consent)AlertDialog(onDismissRequest={consent=false},title={Text("Share itinerary with map provider?")},text={Text("Your origin, destination and stops will be sent to calculate a road route. No background tracking.")},confirmButton={
         TextButton(onClick={
             consent=false;result=null;notice="";loading=true
