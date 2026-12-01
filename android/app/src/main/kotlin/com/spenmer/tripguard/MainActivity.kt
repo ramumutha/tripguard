@@ -175,7 +175,7 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
                     Page.GARAGE -> ConsumerVehicles(vm.vehicleRows, defaultVehicle?.id, { updateProfile(profile.copy(defaultVehicleId = it)) }, { returnTo = Page.GARAGE; editingId = null; page = Page.ADD }, { returnTo = Page.GARAGE; page = Page.RC_CAPTURE }, { returnTo = Page.GARAGE; editingId = it.id; page = Page.ADD }, { selectedId = it.id; inspectionTrip = ""; inspectionPhase = "VEHICLE"; page = Page.INSPECTION }, { selectedId = it.id; page = Page.HISTORY })
                     Page.ADD -> VehicleForm(vm.vehicleRows.firstOrNull { it.id == editingId }, {
                         vm.save(it) { page = returnTo }
-                    }, { vm.remove(it) { page = returnTo } }, { page = returnTo })
+                    }, { vm.remove(it) { PreviewServiceDates(context).remove(it); page = returnTo } }, { page = returnTo })
                     Page.INSPECTION -> Inspection(if(inspectionPhase=="VEHICLE") vm.vehicles else vm.vehicles.filter { it.id==selectedId }, selectedId, {
                         selectedId = it.vehicleId
                         vm.record(it.copy(tripId=inspectionTrip, phase=inspectionPhase)) { page = if (inspectionPhase == "VEHICLE") Page.HISTORY else Page.JOURNEY }
@@ -207,7 +207,7 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
                     Page.EXPLORE -> ConsumerExplore({ page = Page.FEATURES }, { page=Page.SHOP })
                     Page.WELCOME -> LoginPreview { if(debug){localPreview = true; page = Page.HOME} }
                     Page.CAPABILITIES -> Capabilities()
-                    Page.PRIVACY -> Privacy { vm.clearPreview { prefs.clear(); profile = ConsumerProfile(); selectedId = null; editingId = null; page = Page.HOME } }
+                    Page.PRIVACY -> Privacy { vm.clearPreview { PreviewServiceDates(context).clear(); prefs.clear(); profile = ConsumerProfile(); selectedId = null; editingId = null; page = Page.HOME } }
                 }
             }
         }

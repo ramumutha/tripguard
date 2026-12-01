@@ -79,8 +79,7 @@ internal fun ConsumerVehicles(vehicles:List<VehicleRow>,defaultId:String?,setDef
             if(v.id==defaultId)Text("Default trip vehicle",color=MaterialTheme.colorScheme.primary) else Text("Registered vehicle",style=MaterialTheme.typography.labelSmall)
             OutlinedButton(onClick={edit(v)},modifier=Modifier.fillMaxWidth()){Text("Vehicle passport")}
             if(v.id!=defaultId)TextButton(onClick={setDefault(v.id)}){Text("Set as default trip vehicle")}
-            Text("Insurance expiry: "+v.insuranceExpiry.ifBlank{"Not recorded"},style=MaterialTheme.typography.bodySmall)
-            Text("Saved information only. Renewal reminders are not connected.",style=MaterialTheme.typography.bodySmall)
+            VehicleReminderPanel(v)
             Row {TextButton(onClick={inspect(v)}){Text("Vehicle check")};TextButton(onClick={history(v)}){Text("Inspection records")}}
         }}
     }

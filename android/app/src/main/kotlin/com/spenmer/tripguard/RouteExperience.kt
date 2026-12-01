@@ -84,7 +84,7 @@ internal fun RouteExperience(origin:String,destination:String,stopsText:String,p
             Button(onClick={record("MANUAL_ADVANCE_REVIEW","User-entered progress and stop distance indicate "+String.format(java.util.Locale.US,"%.1f",ahead)+" km ahead; not GPS verified."){notice="Manual review recorded."}},enabled=ahead!=null&&!busy){Text("Record manual review")}
         }}}
         if((context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)item{AdvisoryPreviewPanel(advanceKm)}
-        item{OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text("Offline availability",style=MaterialTheme.typography.titleMedium);Text("Saved itinerary: on device. Map tiles, routing and facility results: not downloaded by TripGuard. Prepare offline maps separately and verify coverage before departure.")}}}
+        item{OfflineJourneyPanel(origin,destination,stops,events,tripId,vehicleId)}
         }
         if(notice.isNotBlank())item{Text(notice)}
     }
