@@ -108,9 +108,10 @@ internal class AccountSyncStore(context:Context,databaseName:String="verified-ac
         checkOwner(owner);require(AccountSyncPolicy.validKey(key))
         check(writableDatabase.delete("pending","owner=? AND request_key=? AND state IN ('CONFLICT','REJECTED')",arrayOf(owner,key))==1)
     }
-    @Synchronized fun records(owner:String,kind:SyncKind):List<String>{
+    @Synchronized fun records(owner:String,kind:SyncKind,after:String="",limit:Int=100):List<String>{
         checkOwner(owner)
-        return readableDatabase.rawQuery("SELECT id,version,payload FROM cache WHERE owner=? AND kind=? AND deleted=0 ORDER BY id LIMIT 100",arrayOf(owner,kind.name)).use{
+        require((after.isEmpty()||AccountSyncPolicy.validId(after))&&limit in 1..100)
+        return readableDatabase.rawQuery("SELECT id,version,payload FROM cache WHERE owner=? AND kind=? AND deleted=0 AND id>? ORDER BY id LIMIT ?",arrayOf(owner,kind.name,after,limit.toString())).use{
             buildList{while(it.moveToNext())add(JSONObject(it.getString(2)).put("id",it.getString(0)).put("version",it.getInt(1)).toString())}
         }
     }

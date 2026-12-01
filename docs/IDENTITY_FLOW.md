@@ -13,3 +13,6 @@ AccountController owns ephemeral session and profile, transitions only after ser
 
 ## C1a workspace
 Verified profile mounts account workspace with injected LocalAccountSyncGateway; default remains null, never creates a verified session from preview. Uses owner-scoped store and explicit sync, queue receipts distinct from server confirmation, confirmed discard only for blocked conflict/rejection. Production gateway and provider acquisition still unconfigured. No real auth claimed.
+
+## C1b workspace CRUD
+Account workspace now supports vehicle fields and versioned editing, planned trip edits, non-active removal and lifecycle filtering. Cache pages use owner-bound keyset queries, capped at 1000 records per category with disclosure. Server remains authoritative; no automatic conflict overwrite. Full live account activation and secure offline authorization remain separate gates.

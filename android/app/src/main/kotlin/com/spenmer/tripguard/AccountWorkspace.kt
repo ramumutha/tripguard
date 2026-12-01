@@ -32,6 +32,13 @@ internal fun AccountWorkspace(controller:AccountController,gateway:SyncGateway){
     var status by remember(lease.owner,lease.session){mutableStateOf("Loading saved records")}
     var section by remember(lease.owner,lease.session){mutableStateOf("Home")}
     var name by remember(lease.owner,lease.session){mutableStateOf("")}
+    var editingVehicle by remember(lease.owner,lease.session){mutableStateOf<String?>(null)}
+    var editingTrip by remember(lease.owner,lease.session){mutableStateOf<String?>(null)}
+    var category by remember(lease.owner,lease.session){mutableStateOf("OTHER")}
+    var fuel by remember(lease.owner,lease.session){mutableStateOf("OTHER")}
+    var make by remember(lease.owner,lease.session){mutableStateOf("")}
+    var model by remember(lease.owner,lease.session){mutableStateOf("")}
+    var tripFilter by remember(lease.owner,lease.session){mutableStateOf("All")}
     var registration by remember(lease.owner,lease.session){mutableStateOf("")}
     var origin by remember(lease.owner,lease.session){mutableStateOf("")}
     var destination by remember(lease.owner,lease.session){mutableStateOf("")}
@@ -39,9 +46,20 @@ internal fun AccountWorkspace(controller:AccountController,gateway:SyncGateway){
     var vehicleId by remember(lease.owner,lease.session){mutableStateOf("")}
     var confirm by remember(lease.owner,lease.session){mutableStateOf<Pair<String,()->Unit>?>(null)}
     fun valid():Boolean{val current=controller.syncLease();return current?.owner==lease.owner&&current.session===lease.session}
+    suspend fun load(kind:SyncKind):List<String>{
+        val result=mutableListOf<String>()
+        var after=""
+        repeat(10){
+            val page=store.records(lease.owner,kind,after)
+            result.addAll(page)
+            if(page.size<100)return result
+            after=JSONObject(page.last()).getString("id")
+        }
+        return result
+    }
     suspend fun refresh(){
         if(!valid())return
-        val snapshot=withContext(Dispatchers.IO){Triple(store.records(lease.owner,SyncKind.VEHICLE),store.records(lease.owner,SyncKind.TRIP),store.pending(lease.owner))}
+        val snapshot=withContext(Dispatchers.IO){Triple(load(SyncKind.VEHICLE),load(SyncKind.TRIP),store.pending(lease.owner))}
         if(valid()){vehicles=snapshot.first;trips=snapshot.second;queue=snapshot.third}
     }
     fun run(action:suspend ()->Unit){
@@ -91,6 +109,10 @@ internal fun AccountWorkspace(controller:AccountController,gateway:SyncGateway){
     if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
     val vehicleRows=vehicles.map{JSONObject(it)}
     val tripRows=trips.map{JSONObject(it)}
+    if(vehicles.size>=1000||trips.size>=1000)Text("Showing up to 1,000 cached records per category. Additional records may exist.")
+    fun blocked(row:JSONObject)=queue.any{it.recordId==row.optString("id")}
+    fun resetVehicle(){editingVehicle=null;name="";registration="";make="";model="";category="OTHER";fuel="OTHER"}
+    fun resetTrip(){editingTrip=null;origin="";destination="";stopText="";vehicleId=""}
     if(section=="Home"){
         Text("Current and upcoming trips",style=MaterialTheme.typography.titleMedium)
         val active=tripRows.filter{it.optString("state") in setOf("ACTIVE","PLANNED")}
@@ -102,24 +124,36 @@ internal fun AccountWorkspace(controller:AccountController,gateway:SyncGateway){
         if(vehicleRows.isEmpty())Text("No synchronized vehicles.")
         vehicleRows.forEach{row->
             OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){
-                Text(row.optString("name"));Text(row.optString("registration"))
-                TextButton(onClick={confirm=Pair("Queue removal of this vehicle?"){mutate(SyncKind.VEHICLE,row,"DELETE",JSONObject())}},enabled=!busy){Text("Remove vehicle")}
+                Text(row.optString("name"));Text(row.optString("registration"));Text(row.optString("category")+" · "+row.optString("fuel"))
+                TextButton(onClick={editingVehicle=row.toString();name=row.optString("name");registration=row.optString("registration");make=row.optString("make");model=row.optString("model");category=row.optString("category","OTHER");fuel=row.optString("fuel","OTHER")},enabled=!busy&&!blocked(row)){Text("Edit vehicle")}
+                TextButton(onClick={confirm=Pair("Queue removal of this vehicle?"){mutate(SyncKind.VEHICLE,row,"DELETE",JSONObject())}},enabled=!busy&&!blocked(row)){Text("Remove vehicle")}
             }}
         }
         OutlinedTextField(name,{name=it.take(80)},label={Text("Vehicle name")},modifier=Modifier.fillMaxWidth())
         OutlinedTextField(registration,{registration=it.take(24)},label={Text("Registration")},modifier=Modifier.fillMaxWidth())
-        Button(onClick={enqueue(SyncKind.VEHICLE,JSONObject().put("name",name.trim()).put("registration",registration.trim()).put("category","OTHER").put("fuel","OTHER"))},enabled=!busy&&WorkspacePolicy.validVehicle(name,registration)){Text("Queue vehicle registration")}
-        Text("Vehicle type and fuel are recorded as unspecified (OTHER) in this form.")
+        OutlinedTextField(make,{make=it.take(80)},label={Text("Make")},modifier=Modifier.fillMaxWidth())
+        OutlinedTextField(model,{model=it.take(80)},label={Text("Model")},modifier=Modifier.fillMaxWidth())
+        WorkspaceChoice("Category",category,listOf("CAR","MOTORCYCLE","COMMERCIAL","OTHER")){category=it}
+        WorkspaceChoice("Fuel",fuel,listOf("PETROL","DIESEL","EV","HYBRID","CNG","OTHER")){fuel=it}
+        val edit=editingVehicle?.let{JSONObject(it)}
+        Button(onClick={
+            val payload=JSONObject().put("name",name.trim()).put("registration",registration.trim()).put("make",make.trim()).put("model",model.trim()).put("category",category).put("fuel",fuel)
+            if(edit==null)enqueue(SyncKind.VEHICLE,payload) else mutate(SyncKind.VEHICLE,edit,"UPDATE",payload)
+        },enabled=!busy&&WorkspacePolicy.validVehicle(name,registration)&&(edit==null||!blocked(edit))){Text(if(edit==null)"Queue vehicle registration" else "Queue vehicle update")}
+        if(edit!=null)TextButton(onClick={resetVehicle()},enabled=!busy){Text("Cancel vehicle edit")}
     }
     if(section=="Trips"){
         Text("Account trips",style=MaterialTheme.typography.titleMedium)
         val anotherActive=tripRows.any{it.optString("state")=="ACTIVE"}
-        tripRows.forEach{row->
+        WorkspaceChoice("Trip filter",tripFilter,listOf("All","PLANNED","ACTIVE","COMPLETED","CANCELLED")){tripFilter=it}
+        tripRows.filter{tripFilter=="All"||it.optString("state")==tripFilter}.forEach{row->
             OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){
                 Text(row.optString("origin")+" → "+row.optString("destination"))
                 Text(row.optString("state"))
+                if(row.optString("state")=="PLANNED")TextButton(onClick={editingTrip=row.toString();origin=row.optString("origin");destination=row.optString("destination");vehicleId=row.optString("vehicle_id");val stops=row.optJSONArray("stops");stopText=if(stops==null)"" else (0 until stops.length()).joinToString("|"){stops.getString(it)}},enabled=!busy&&!blocked(row)){Text("Edit trip")}
+                if(row.optString("state")!="ACTIVE")TextButton(onClick={confirm=Pair("Queue removal of this trip?"){mutate(SyncKind.TRIP,row,"DELETE",JSONObject())}},enabled=!busy&&!blocked(row)){Text("Remove trip")}
                 WorkspacePolicy.transitions(row.optString("state"),anotherActive).forEach{next->
-                    TextButton(onClick={confirm=Pair("Queue trip state "+next+"?"){mutate(SyncKind.TRIP,row,"TRANSITION",JSONObject().put("state",next))}},enabled=!busy){Text(when(next){"ACTIVE"->"Start trip";"COMPLETED"->"End trip";else->"Cancel trip"})}
+                    TextButton(onClick={confirm=Pair("Queue trip state "+next+"?"){mutate(SyncKind.TRIP,row,"TRANSITION",JSONObject().put("state",next))}},enabled=!busy&&!blocked(row)){Text(when(next){"ACTIVE"->"Start trip";"COMPLETED"->"End trip";else->"Cancel trip"})}
                 }
             }}
         }
@@ -129,7 +163,12 @@ internal fun AccountWorkspace(controller:AccountController,gateway:SyncGateway){
         OutlinedTextField(destination,{destination=it.take(200)},label={Text("Destination")},modifier=Modifier.fillMaxWidth())
         OutlinedTextField(stopText,{stopText=it.take(602)},label={Text("Stops separated by |")},modifier=Modifier.fillMaxWidth())
         val stops=RouteLinks.stops(stopText)
-        Button(onClick={enqueue(SyncKind.TRIP,JSONObject().put("vehicle_id",vehicleId).put("origin",origin.trim()).put("destination",destination.trim()).put("stops",JSONArray(stops)))},enabled=!busy&&vehicleRows.any{it.optString("id")==vehicleId}&&WorkspacePolicy.validTrip(vehicleId,origin,destination,stops)){Text("Queue planned trip")}
+        val edit=editingTrip?.let{JSONObject(it)}
+        Button(onClick={
+            val payload=JSONObject().put("vehicle_id",vehicleId).put("origin",origin.trim()).put("destination",destination.trim()).put("stops",JSONArray(stops))
+            if(edit==null)enqueue(SyncKind.TRIP,payload) else mutate(SyncKind.TRIP,edit,"UPDATE",payload)
+        },enabled=!busy&&vehicleRows.any{it.optString("id")==vehicleId}&&WorkspacePolicy.validTrip(vehicleId,origin,destination,stops)&&(edit==null||!blocked(edit))){Text(if(edit==null)"Queue planned trip" else "Queue trip update")}
+        if(edit!=null)TextButton(onClick={resetTrip()},enabled=!busy){Text("Cancel trip edit")}
     }
     if(queue.isNotEmpty()){
         Text("Pending account changes",style=MaterialTheme.typography.titleMedium)
@@ -144,4 +183,13 @@ internal fun AccountWorkspace(controller:AccountController,gateway:SyncGateway){
         }
     }
     confirm?.let{(message,action)->AlertDialog(onDismissRequest={confirm=null},title={Text("Confirm change")},text={Text(message)},confirmButton={TextButton(onClick={confirm=null;if(valid())action()}){Text("Confirm")}},dismissButton={TextButton(onClick={confirm=null}){Text("Cancel")}})}
+}
+
+@Composable
+internal fun WorkspaceChoice(label:String,value:String,choices:List<String>,select:(String)->Unit){
+    var expanded by remember{mutableStateOf(false)}
+    Box{
+        OutlinedButton(onClick={expanded=true},modifier=Modifier.fillMaxWidth()){Text(label+": "+value)}
+        DropdownMenu(expanded,{expanded=false}){choices.forEach{option->DropdownMenuItem(text={Text(option)},onClick={select(option);expanded=false})}}
+    }
 }
