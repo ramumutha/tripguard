@@ -104,6 +104,10 @@ internal class AccountSyncStore(context:Context,databaseName:String="verified-ac
         val row=ContentValues().apply{put("state",state)}
         check(writableDatabase.update("pending",row,"owner=? AND request_key=? AND state='PENDING'",arrayOf(owner,key))==1)
     }
+    @Synchronized fun discardBlocked(owner:String,key:String){
+        checkOwner(owner);require(AccountSyncPolicy.validKey(key))
+        check(writableDatabase.delete("pending","owner=? AND request_key=? AND state IN ('CONFLICT','REJECTED')",arrayOf(owner,key))==1)
+    }
     @Synchronized fun records(owner:String,kind:SyncKind):List<String>{
         checkOwner(owner)
         return readableDatabase.rawQuery("SELECT id,version,payload FROM cache WHERE owner=? AND kind=? AND deleted=0 ORDER BY id LIMIT 100",arrayOf(owner,kind.name)).use{

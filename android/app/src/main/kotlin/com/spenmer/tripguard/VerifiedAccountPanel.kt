@@ -26,7 +26,9 @@ internal fun VerifiedAccountPanel(controller:AccountController){
             AccountStage.VERIFIED->{
                 Text("Verified account",style=MaterialTheme.typography.headlineSmall)
                 Text(controller.profile?.name.orEmpty())
-                Text("Account trip and vehicle storage is not connected yet. Your local preview records remain separate.")
+                val syncGateway=LocalAccountSyncGateway.current
+                if(syncGateway==null)Text("Account trip and vehicle storage is not connected yet. Your local preview records remain separate.")
+                else AccountWorkspace(controller,syncGateway)
             }
             else->Text("Account access unavailable.")
         }

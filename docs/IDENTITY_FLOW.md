@@ -10,3 +10,6 @@ IdentityClient accepts only configured HTTPS origin (no path, credentials, query
 
 ## B1c.3 account lifecycle
 AccountController owns ephemeral session and profile, transitions only after server verification, requires explicit profile consent, rejects changed account ID, clears local session on expiry/logout/failure, reports unconfirmed remote logout. Verified account view is isolated from unowned preview records. Preview navigation is debug-only and explicit. The app currently supplies no configured gateway or proof acquisition; live access remains disabled until provider setup and account-scoped storage are qualified. Profile consent text is a development placeholder requiring approved privacy notice before release.
+
+## C1a workspace
+Verified profile mounts account workspace with injected LocalAccountSyncGateway; default remains null, never creates a verified session from preview. Uses owner-scoped store and explicit sync, queue receipts distinct from server confirmation, confirmed discard only for blocked conflict/rejection. Production gateway and provider acquisition still unconfigured. No real auth claimed.
