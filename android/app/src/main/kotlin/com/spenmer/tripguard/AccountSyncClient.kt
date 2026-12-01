@@ -9,7 +9,7 @@ import javax.net.ssl.HttpsURLConnection
 
 internal class AccountSyncClient(private val base:String,private val clock:()->Long={System.currentTimeMillis()/1000}){
     private val origin=IdentityTransportPolicy.endpoint(base,"profile")
-    private suspend fun call(path:String,query:String?,method:String,session:IdentitySession,payload:String?=null,key:String?=null):Pair<Int,JSONObject?>=withContext(Dispatchers.IO){
+    private suspend fun call(path:String,query:String?,method:String,session:IdentitySession,payload:String?=null,key:String?=null):Pair<Int, JSONObject?> = withContext(Dispatchers.IO){
         if(!IdentityTransportPolicy.validSession(session.token,session.expiresAt,clock()))throw IdentityFailure(401)
         val url=URI("https",null,origin.host,origin.port,path,query,null).toURL()
         val conn=url.openConnection() as HttpsURLConnection
