@@ -235,3 +235,9 @@ Operator receipt 7436c8a: preserved 54 exact method XML passes and recovered 2/2
 
 ## M1a provider-neutral road estimate foundation
 Validated route request/road geometry, distance/duration/freshness policy, consent gate, explicit unavailable states, HTTPS broker client with bounded body and no redirects, consumer route disclosure. Broker endpoint is contract only; no implementation/configuration or actual provider calls in this batch. Twelve domain tests target 119, prior 56 instrumentation and 55 backend. Current UI requires regression in later batch. No new dependencies, Room changes, paid services or CI. Live routing, embedded map, facility results and offline tiles remain pending. NOT RUN.
+
+## M1a qualification — 2026-12-01
+Operator receipt b40bf3a: domain 119/119, assembly and lint PASS, Room V7 unchanged, prior instrumentation 56 and backend 55; cumulative 230. Live map provider not configured.
+
+## M1b/M1c bulk broker and visualization candidate
+Authenticated onboarded route broker with explicit sharing consent, persistent per-account 3/minute quota, validated dense geometry, distance/duration/time fields and session recheck after provider result. Production router deliberately receives no provider; fixture injection only. Android client requires current bearer and consent payload; schematic Compose route panel handles expiry and explicitly disclaims street map/navigation, not wired into consumer route screen. Twelve backend tests (67 target), two panel instrumentation tests pending next UI run (58 target); consolidated current domain/assembly/lint/backend gate target 242 cumulative (119+56 prior+67). NOT RUN. No commercial activation, dependency changes, Room changes or CI. Actual provider adapter, facility results, embedded basemap, offline tiles and live progress integration pending.
