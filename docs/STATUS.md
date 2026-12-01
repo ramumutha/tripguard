@@ -205,3 +205,9 @@ Operator receipt 651f3e4: JDK25/Gradle9.7 PASS; domain 95/95, assemble 4m40s, li
 
 ## B1c.4 integrated lifecycle candidate
 Six fixture-only Compose/controller tests for consent, returning profile isolation, invalid proof, expiry, logout failure and disabled gateway. Target 95 domain +48 instrumentation +31 prior backend =174 cumulative. Screenshot capture uses AGP additionalTestOutputDir only, unique run ID, no app-private recovery; missing directory logs warning and host export is independent of automated assertions. Host scans current run PNGs, validates signature, exports zip only for all 12, reports independent runtime qualification requiring successful launch and foreground. No production provider, schema changes, dependencies or CI. Tests NOT RUN. No visual fidelity claim.
+
+## B1c.4 qualification — 2026-12-01
+Operator receipt 9487f37: 95 domain +48 instrumentation PASS, 31 prior backend PASS, cumulative 174. Room V7 unchanged, all 12 PNGs exported, runtime cold launch 5534ms PASS, no wipe. Visual acceptance pending ZIP review; live auth not configured.
+
+## B1d + B1e.1 bulk backend candidate
+Account-owned vehicle/trip CRUD, mandatory onboarded bearer session resolved inside transaction, no legacy import, cross-account references denied, planned/active/completed/cancelled lifecycle, one active trip per account, optimistic versions, idempotent creates, per-account cursor change feed and tombstones. Twenty-four new API tests; 55 backend target NOT RUN, 143 prior Android retained. SQLite additive tables only, no Room changes. Change history/idempotency retention, account deletion/export, production provider, Android offline queue/client integration, conflict resolution UI and distributed storage remain pending. No live sync or release claim. No dependency changes, CI or main merge.

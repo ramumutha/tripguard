@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, JSONResponse
 from app.identity import IdentityStore, identity_router
 from app.providers import configured_verifier
+from app.records import records_router
 from fastapi.staticfiles import StaticFiles
 
 from app.schemas import (
@@ -35,7 +36,9 @@ from app.store import LocalJsonStore, mask_plate, normalize_plate, utc_now
 
 app = FastAPI(title="TripGuard Phase 1 API", version="2.0.0")
 
-app.include_router(identity_router(IdentityStore(Path(os.getenv("TRIPGUARD_IDENTITY_DB","data/identity.db"))),configured_verifier()))
+identity_store=IdentityStore(Path(os.getenv("TRIPGUARD_IDENTITY_DB","data/identity.db")))
+app.include_router(identity_router(identity_store,configured_verifier()))
+app.include_router(records_router(identity_store))
 
 @app.middleware("http")
 async def legacy_preview_gate(request,call_next):
@@ -48,7 +51,7 @@ async def legacy_preview_gate(request,call_next):
         if request.client is None or request.client.host not in {"127.0.0.1","::1"}:
             return JSONResponse(status_code=403,content={"detail":"Local preview only"})
     response=await call_next(request)
-    if request.url.path.startswith("/api/v2/identity/"):response.headers["Cache-Control"]="no-store"
+    if request.url.path.startswith("/api/v2/"):response.headers["Cache-Control"]="no-store"
     return response
 
 
