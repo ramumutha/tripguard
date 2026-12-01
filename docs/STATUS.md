@@ -199,3 +199,9 @@ Operator receipt d651292: JDK25/Gradle9.7, domain 87/87, assembly 1m19s, lint 1m
 
 ## B1c.3 account lifecycle candidate
 AccountGateway boundary, lifecycle-owned memory session controller, verified profile retrieval, explicit consent, expiry and logout states, isolated account panel. MainActivity guards preview navigation using debug and explicit preview state; verified account cannot access unowned preview screens. Provider acquisition intentionally unavailable; controller constructed with null gateway until qualified HTTPS and provider setup. No actual sign-in UI provider wiring or persistent account store claim. Eight additional domain policy tests, 95 domain target NOT RUN; compile/lint validation only, prior instrumentation 42 unaffected evidence retained but current UI requires regression. No schema changes, paid services, CI or main merge.
+
+## B1c.3 qualification — 2026-12-01
+Operator receipt 651f3e4: JDK25/Gradle9.7 PASS; domain 95/95, assemble 4m40s, lint 3m33s PASS, Room V7 unchanged. Prior instrumentation 42 and backend 31; cumulative 168. Live auth unconfigured.
+
+## B1c.4 integrated lifecycle candidate
+Six fixture-only Compose/controller tests for consent, returning profile isolation, invalid proof, expiry, logout failure and disabled gateway. Target 95 domain +48 instrumentation +31 prior backend =174 cumulative. Screenshot capture uses AGP additionalTestOutputDir only, unique run ID, no app-private recovery; missing directory logs warning and host export is independent of automated assertions. Host scans current run PNGs, validates signature, exports zip only for all 12, reports independent runtime qualification requiring successful launch and foreground. No production provider, schema changes, dependencies or CI. Tests NOT RUN. No visual fidelity claim.

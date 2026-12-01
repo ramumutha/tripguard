@@ -23,11 +23,11 @@ class ConsumerVisualTest {
     }
     private fun capture(name:String){
         rule.waitForIdle()
-        val context=InstrumentationRegistry.getInstrumentation().targetContext
         val runId=InstrumentationRegistry.getArguments().getString("u3RunId") ?: "standalone"
         require(runId.matches(Regex("[a-zA-Z0-9_-]{1,64}")))
         val output=InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
-        val folder=if(output.isNullOrBlank()) File(context.filesDir,"u3-visual/"+runId) else File(output,"u3-visual/"+runId)
+        if(output.isNullOrBlank()) { android.util.Log.w("TripGuardVisual","Additional test output directory unavailable"); return }
+        val folder=File(output,"u3-visual/"+runId)
         check(folder.isDirectory||folder.mkdirs())
         val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
         val bitmap=checkNotNull(automation.takeScreenshot()){ "Display screenshot unavailable" }
