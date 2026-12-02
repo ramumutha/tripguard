@@ -313,3 +313,9 @@ Operator receipt b17418a: 183 domain +80 instrumentation +104 prior backend=367/
 
 ## C6b.5a candidate
 Fresh identity challenge and grant endpoints: 120-second one-use challenge, account/session binding, adapter contract for nonce verification, proof replay protection, session-bound 120-second grant. Main server now requires fresh grant for erase; fresh adapter intentionally unconfigured so production erase fails closed. Existing isolated fixture router default retained for prior tests only. Android session expiry additionally bounded by monotonic elapsed time and rejects wall clock earlier than acceptance. Nine backend tests authored with synthetic verifier, target 113 backend+263 Android=376; NOT RUN. No actual provider acquisition, JWT signature verification adapter, live gateway activation, persistent offline login or Android fresh proof UI. No new dependencies, Room migration or CI.
+
+## C6b.5a qualification — 2026-12-02
+Operator receipt f12d109: 183 domain +80 instrumentation +113 backend=376/376 PASS. Backend 186.007s; build/lint/install/runtime PASS, cold 6125ms, Room V7 unchanged, no wipe, 12/12 C6b5-Visual-20261202-174101.zip. Visual acceptance pending, live auth NOT_CONFIGURED.
+
+## V1 offline-first release direction
+Canonical scope: docs/RELEASE_V1_OFFLINE_FIRST.md. Connected branch frozen at f12d109; independent release work on release/v1-offline-first. No public release authorization implied.

@@ -1,0 +1,35 @@
+# TripGuard V1.0 — Offline-first release decision and tracker
+Decision date: 2026-12-02. Product direction approved to record and continue independent release work. Public release itself requires Product Owner acceptance.
+## Why
+Deliver useful trip preparation, vehicle records and travel assistance without mandatory identity, hosted backend, paid routing APIs or AI services. Reduce recurring cost, accelerate manual acceptance and preserve connected investments separately. Never describe external handoff as embedded navigation or offline maps.
+## Release inventory
+| ID | Capability | Dependency | V1 decision | Current evidence / remaining gate |
+|---|---|---|---|---|
+| R01 | Local onboarding/profile | Device | Include | Production entry, privacy disclosure, restart/reset qualification |
+| R02 | Home, five-tab navigation | Device | Include | Preview automated tests; manual UX |
+| R03 | Vehicle registration/passport/default | Device | Include | Preview tests; lifecycle acceptance |
+| R04 | Trip planning/stops, planned/active/completed history | Device | Include | Preview tests; lifecycle acceptance |
+| R05 | Pre-trip inspection and evidence | Device | Include | Checklist refinement, retention/export |
+| R06 | Saved itinerary and personal facility notes | Device | Include | Airplane mode/restart; no offline maps |
+| R07 | Service, insurance, PUC, fitness dates | Device | Include | Date policy tests; real notification and reboot qualification |
+| R08 | GPS, external map handoff and facility searches | Device/external app | Include | Explicit consent, no service availability guarantee; road/device tests |
+| R09 | SOS, contacts, dialer | Device/phone network | Include | No automatic dispatch; physical device acceptance |
+| R10 | Deterministic trip preparation recommendations | Device | Include | Integrate rules with inputs and evidence; no AI claim |
+| R11 | Local privacy/export/storage security | Device | Include | Preview cleanup partial; encryption scope, retention, export and restart tests |
+| R12 | OBD read-only snapshots | Physical adapter/vehicle | Conditional | Fixture tests only; hide from public release unless physical qualification passes |
+| R13 | On-device voice | Device TTS | Conditional | Actual speech and distraction acceptance; no embedded turn-by-turn claim |
+| R14 | Social/OTP/email sign-in and cloud sync | Live identity/backend | Defer | Connected fixture baseline preserved |
+| R15 | Live routes/traffic/places/turn-by-turn | Map provider | Defer | External handoff only |
+| R16 | Downloadable offline maps | Licensed map data/SDK | Defer | Saved notes only |
+| R17 | Generative AI | AI provider/on-device model | Defer | Deterministic recommendations instead |
+| R18 | Bookings, insurance purchase, commerce, dispatch | Partners | Defer | No simulated transactions |
+| R19 | Paid subscriptions | Billing/entitlements | Defer | Safety not paywalled |
+| R20 | Production signing, policy, store submission | Play Console | Include | Pending; verify current requirements and account-specific testing |
+## Execution order
+R1 local onboarding; R2 remove unavailable production paths; R3 deterministic preparation; R4 privacy/security/offline; R5 GPS/SOS; R6 reminders; R7 optional hardware; R8 signed release; R9 manual acceptance and defect closure. No release date guaranteed.
+## Release evolution
+V1.0 offline-first, V1.1 qualified connected vehicle (earlier only if gate passes), V1.2 connected travel/accounts, V2 AI and commercial features. Future features stay in source, not misleading public UI.
+## Acceptance gates
+Non-debug build usable without login/network; offline cold restart with existing records; local privacy and export; real device GPS/dialer/notification permission and delivery; no fake telemetry, route or coverage; visual/accessibility/manual journey acceptance; release signing and store declarations; no main merge/submission without explicit approval.
+## Baseline
+Connected branch feat/core-completion at f12d109: 183 domain +80 instrumentation +113 backend =376/376, fixture-based; build/lint/runtime PASS, visual acceptance pending. Release branch release/v1-offline-first; preserve connected branch. Update this tracker and STATUS.md for every significant batch; statuses represent evidence, not estimated percent.
