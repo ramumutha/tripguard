@@ -16,3 +16,6 @@ Verified profile mounts account workspace with injected LocalAccountSyncGateway;
 
 ## C1b workspace CRUD
 Account workspace now supports vehicle fields and versioned editing, planned trip edits, non-active removal and lifecycle filtering. Cache pages use owner-bound keyset queries, capped at 1000 records per category with disclosure. Server remains authoritative; no automatic conflict overwrite. Full live account activation and secure offline authorization remain separate gates.
+
+## C6b.5a fresh verification boundary
+Main server requires a fresh grant for account erasure. POST /api/v2/identity/fresh/challenge issues a session/account-bound nonce valid 120 seconds; POST /api/v2/identity/fresh/verify consumes the challenge and calls a qualified nonce-verifying adapter, checks exact stable issuer/subject, rejects proof replay, and creates a session-bound grant valid 120 seconds. No qualified adapter configured; fail closed. Existing development tokeninfo is not eligible. Android in-memory session uses both wall and monotonic deadlines; no offline restart authorization. Live gateway activation and provider proof acquisition remain pending.

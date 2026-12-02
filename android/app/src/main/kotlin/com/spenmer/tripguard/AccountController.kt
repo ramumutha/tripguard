@@ -24,17 +24,21 @@ internal class AccountController(private val gateway:AccountGateway?,private val
     var notice by mutableStateOf<String?>(null);private set
     var busy by mutableStateOf(false);private set
     private var session:IdentitySession?=null
+    private var acceptedWall=0L
+    private var deadlineElapsed=0L
+    private fun timeValid(active:IdentitySession):Boolean = clock()>=acceptedWall&&clock()<active.expiresAt&&android.os.SystemClock.elapsedRealtime()<deadlineElapsed
     private var operation:Job?=null
     private var expiry:Job?=null
     val configured get()=gateway!=null
     fun syncLease():SyncLease?{
         val active=session?:return null
         val owner=profile?.id?:return null
+        if(!timeValid(active))return null
         if(!com.spenmer.tripguard.domain.OfflineAccountAccessPolicy.allowed(owner,profile?.id,stage==AccountStage.VERIFIED,active.expiresAt,clock())||!com.spenmer.tripguard.domain.IdentityTransportPolicy.validSession(active.token,active.expiresAt,clock()))return null
         return SyncLease(owner,active)
     }
     private fun clear(){
-        expiry?.cancel();expiry=null;session=null;profile=null;stage=AccountStage.SIGNED_OUT;busy=false
+        expiry?.cancel();expiry=null;session=null;acceptedWall=0;deadlineElapsed=0;profile=null;stage=AccountStage.SIGNED_OUT;busy=false
     }
     private fun accept(value:VerifiedProfile,current:IdentitySession){
         val next=AccountAccessPolicy.stage(value.id,value.name,value.onboardingRequired,current.expiresAt,clock())
@@ -43,7 +47,7 @@ internal class AccountController(private val gateway:AccountGateway?,private val
         profile=value;stage=next
         expiry?.cancel()
         expiry=viewModelScope.launch{
-            while(clock()<current.expiresAt)delay(1000)
+            while(timeValid(current))delay(1000)
             operation?.cancel();clear();notice="Session expired. Sign in again."
         }
     }
@@ -57,7 +61,11 @@ internal class AccountController(private val gateway:AccountGateway?,private val
         notice=null;busy=true;stage=AccountStage.VERIFYING
         operation=viewModelScope.launch{
             try{
-                val current=api.exchange(provider,proof);session=current
+                val current=api.exchange(provider,proof)
+                val now=clock()
+                if(!com.spenmer.tripguard.domain.IdentityTransportPolicy.validSession(current.token,current.expiresAt,now))throw IdentityFailure(401)
+                acceptedWall=now;deadlineElapsed=android.os.SystemClock.elapsedRealtime()+(current.expiresAt-now)*1000
+                session=current
                 accept(api.profile(current),current)
                 busy=false
             }catch(e:CancellationException){throw e}catch(e:Exception){failure(e)}
@@ -94,6 +102,6 @@ internal class AccountController(private val gateway:AccountGateway?,private val
     }
     fun recheck(){
         val current=session?:return
-        if(clock()>=current.expiresAt){operation?.cancel();clear();notice="Session expired. Sign in again."}
+        if(!timeValid(current)){operation?.cancel();clear();notice="Session expired. Sign in again."}
     }
 }

@@ -8,7 +8,7 @@ from app.records import AccountRecords, StrictModel
 class EraseConfirmation(StrictModel):
     confirmation: Literal["DELETE MY ACCOUNT"]
 
-def privacy_router(identity):
+def privacy_router(identity,require_fresh=False):
     records=AccountRecords(identity)
     router=APIRouter(prefix="/api/v2/privacy")
     @router.get("/export")
@@ -32,12 +32,16 @@ def privacy_router(identity):
     def erase(payload:EraseConfirmation,authorization:Optional[str]=Header(None)):
         # All writes and revocation in the same transaction. No owner supplied by client.
         with records.authorized(authorization) as (db,owner):
+            if require_fresh:
+                digest=identity.digest(authorization[7:])
+                if not db.execute("SELECT 1 FROM fresh_grants WHERE session_digest=? AND account_id=? AND expires>?",(digest,owner,int(identity.clock()))).fetchone():
+                    raise HTTPException(403,"Fresh identity verification required")
             if records.active_trips(db,owner):raise HTTPException(409,"End active trip before account deletion")
             for table in ("owned_requests","owned_changes","owned_records","sessions"):
                 db.execute(f"DELETE FROM {table} WHERE account_id=?",(owner,))
             if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='map_quota'").fetchone():
                 db.execute("DELETE FROM map_quota WHERE account_id=?",(owner,))
-            for table in ("account_settings","account_reminders"):
+            for table in ("account_settings","account_reminders","fresh_challenges","fresh_grants"):
                 if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
                     db.execute(f"DELETE FROM {table} WHERE account_id=?",(owner,))
             db.execute("DELETE FROM accounts WHERE id=?",(owner,))
