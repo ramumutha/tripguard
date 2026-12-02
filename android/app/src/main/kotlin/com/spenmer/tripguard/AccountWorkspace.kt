@@ -91,7 +91,7 @@ internal fun AccountWorkspace(controller:AccountController,gateway:SyncGateway){
     Text("Account workspace",style=MaterialTheme.typography.titleLarge)
     Text("Saved records may be out of date. Local preview records remain separate.")
     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-        listOf("Home","Vehicles","Trips").forEach{label->FilterChip(selected=section==label,onClick={section=label},label={Text(label)},modifier=Modifier.weight(1f))}
+        listOf("Home","Vehicles","Trips","Profile").forEach{label->FilterChip(selected=section==label,onClick={section=label},label={Text(label)},modifier=Modifier.weight(1f))}
     }
     Text(status)
     Text("Pending changes: "+queue.size+(if(queue.size==100)" or more" else ""))
@@ -113,6 +113,7 @@ internal fun AccountWorkspace(controller:AccountController,gateway:SyncGateway){
     fun blocked(row:JSONObject)=queue.any{it.recordId==row.optString("id")}
     fun resetVehicle(){editingVehicle=null;name="";registration="";make="";model="";category="OTHER";fuel="OTHER"}
     fun resetTrip(){editingTrip=null;origin="";destination="";stopText="";vehicleId=""}
+    if(section=="Profile"){AccountPrivacySettings(controller,store,lease,busy){run{refresh()}}}
     if(section=="Home"){
         Text("Current and upcoming trips",style=MaterialTheme.typography.titleMedium)
         val active=tripRows.filter{it.optString("state") in setOf("ACTIVE","PLANNED")}
@@ -125,6 +126,7 @@ internal fun AccountWorkspace(controller:AccountController,gateway:SyncGateway){
         vehicleRows.forEach{row->
             OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){
                 Text(row.optString("name"));Text(row.optString("registration"));Text(row.optString("category")+" · "+row.optString("fuel"))
+                if(AccountSyncPolicy.validId(row.optString("id")))AccountServiceReminder(lease.owner,row.optString("id"))
                 TextButton(onClick={editingVehicle=row.toString();name=row.optString("name");registration=row.optString("registration");make=row.optString("make");model=row.optString("model");category=row.optString("category","OTHER");fuel=row.optString("fuel","OTHER")},enabled=!busy&&!blocked(row)){Text("Edit vehicle")}
                 TextButton(onClick={confirm=Pair("Queue removal of this vehicle?"){mutate(SyncKind.VEHICLE,row,"DELETE",JSONObject())}},enabled=!busy&&!blocked(row)){Text("Remove vehicle")}
             }}

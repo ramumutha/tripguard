@@ -87,6 +87,11 @@ internal class AccountController(private val gateway:AccountGateway?,private val
             }
         }
     }
+    fun accountErased(lease:SyncLease){
+        val current=syncLease()?:return
+        if(current.owner!=lease.owner||current.session!==lease.session)return
+        operation?.cancel();clear();notice="Server account deleted. Sign in again to create a new account."
+    }
     fun recheck(){
         val current=session?:return
         if(clock()>=current.expiresAt){operation?.cancel();clear();notice="Session expired. Sign in again."}

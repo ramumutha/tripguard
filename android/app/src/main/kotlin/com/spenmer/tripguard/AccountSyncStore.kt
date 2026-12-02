@@ -24,6 +24,17 @@ internal class AccountSyncStore(context:Context,databaseName:String="verified-ac
     private fun checkOwner(owner:String){require(AccountSyncPolicy.validId(owner))}
     private fun readCursor(db:SQLiteDatabase,owner:String):Long=
         db.rawQuery("SELECT cursor FROM cursor_state WHERE owner=?",arrayOf(owner)).use{if(it.moveToFirst())it.getLong(0) else 0L}
+    /** Explicit owner-only local purge. Pending writes require separate confirmation. */
+    @Synchronized fun purgeOwner(owner:String,allowPending:Boolean=false){
+        checkOwner(owner)
+        val db=writableDatabase
+        db.beginTransaction()
+        try{
+            if(!allowPending)check(db.rawQuery("SELECT 1 FROM pending WHERE owner=? AND state!='ACKNOWLEDGED' LIMIT 1",arrayOf(owner)).use{!it.moveToFirst()}){"Unsynchronized changes"}
+            for(table in listOf("pending","cache","cursor_state"))db.delete(table,"owner=?",arrayOf(owner))
+            db.setTransactionSuccessful()
+        }finally{db.endTransaction()}
+    }
     @Synchronized fun cursor(owner:String):Long{checkOwner(owner);return readCursor(readableDatabase,owner)}
     @Synchronized fun applyPage(owner:String,after:Long,next:Long,changes:List<SyncChange>){
         checkOwner(owner);require(AccountSyncPolicy.validPage(after,next,changes))
