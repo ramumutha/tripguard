@@ -11,6 +11,7 @@ from fastapi.responses import RedirectResponse, JSONResponse
 from app.identity import IdentityStore, identity_router
 from app.providers import configured_verifier
 from app.records import records_router
+from app.privacy import privacy_router
 from app.maps import maps_router
 from app.map_upstream import configured_map_upstream
 from fastapi.staticfiles import StaticFiles
@@ -41,6 +42,7 @@ app = FastAPI(title="TripGuard Phase 1 API", version="2.0.0")
 identity_store=IdentityStore(Path(os.getenv("TRIPGUARD_IDENTITY_DB","data/identity.db")))
 app.include_router(identity_router(identity_store,configured_verifier()))
 app.include_router(records_router(identity_store))
+app.include_router(privacy_router(identity_store))
 map_upstream=configured_map_upstream()
 app.include_router(maps_router(identity_store,map_upstream.route if map_upstream else None,map_upstream.facilities if map_upstream else None))
 
@@ -61,8 +63,8 @@ async def legacy_preview_gate(request,call_next):
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=[],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )

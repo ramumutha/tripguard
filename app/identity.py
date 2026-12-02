@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 import hashlib
 import secrets
+import re
 import sqlite3
 import time
 from pathlib import Path
@@ -88,6 +89,7 @@ class IdentityStore:
     def update(self,token,payload):
         if not payload.name.strip() or payload.consent_version!="v1":raise HTTPException(422,"Current consent and nonblank name required")
         with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
             row=db.execute("SELECT account_id FROM sessions WHERE digest=? AND expires>?",(self.digest(token),int(self.clock()))).fetchone()
             if not row:raise HTTPException(401,"Invalid or expired session")
             db.execute("UPDATE accounts SET name=?,consent_version=? WHERE id=?",(payload.name.strip(),payload.consent_version,row["account_id"]))
@@ -98,7 +100,7 @@ class IdentityStore:
 def identity_router(store:IdentityStore,verify:Optional[Callable[[str,str],VerifiedIdentity]]=None):
     router=APIRouter(prefix="/api/v2/identity")
     def bearer(value):
-        if not value or not value.startswith("Bearer ") or not 32<=len(value[7:])<=128:raise HTTPException(401,"Bearer session required")
+        if not value or not re.fullmatch(r"Bearer [A-Za-z0-9_-]{32,128}",value):raise HTTPException(401,"Bearer session required")
         return value[7:]
     @router.post("/exchange")
     def exchange(payload:Exchange,request:Request):
