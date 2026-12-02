@@ -51,7 +51,7 @@ internal fun RouteExperience(origin:String,destination:String,stopsText:String,p
             Text(destination,style=MaterialTheme.typography.titleLarge)
             if(distance.isNotBlank())Text("User-estimated distance: "+distance+" km")
             Text("Route preference: "+preference)
-            IntegratedRoutePanel(RoadRouteRequest(origin,destination,stops,preference=="Avoid tolls"),roadGateway,busy)
+            if(experimental)IntegratedRoutePanel(RoadRouteRequest(origin,destination,stops,preference=="Avoid tolls"),roadGateway,busy)
             if(preference=="Prefer highways")Text("Highway preference is not automatically applied in the external map.")
             if(stops.size>3)Text("External handoff supports up to three intermediate stops. Your saved plan is retained.")
             Button(onClick={request(GoogleMapHandoff.directions(origin,destination,stops,preference=="Avoid tolls"),"MAP_HANDOFF_REQUESTED","User requested external directions for saved itinerary. Route, navigation and arrival not verified.")},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Open directions in Maps")}

@@ -108,6 +108,7 @@ class TripGuardViewModel(application: Application) : AndroidViewModel(applicatio
     fun endJourney() = change { dao.end(System.currentTimeMillis()) }
     fun saveContact(row: TrustedContactRow, after: () -> Unit) = change(after) { dao.saveContact(row) }
     fun removeContact(id: String, after: () -> Unit) = change(after) { dao.deleteContact(id) }
+    internal suspend fun exportLocal():String=LocalDataExport.snapshot(getApplication<Application>(),LocalDatabase.get(getApplication<Application>()))
     fun clearPreview(after: () -> Unit) = change(after) { dao.clearAll() }
 }
 enum class Page(val title: String) { FEATURES("Feature catalogue"), FEATURE("Feature preview"), RC_CAPTURE("RC capture"), VISUAL_CAPTURE("Visual capture"), CONTACTS("Trusted contacts"), PREPARE("Journey preparedness"), REST_STOP("Rest-stop check"), WELCOME("Welcome"), CAPABILITIES("Vehicle capabilities"), PRIVACY("Privacy and local data"), HOME("Home"), GARAGE("Vehicles"), ADD("Vehicle profile"),
@@ -214,7 +215,7 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
                     Page.EXPLORE -> ConsumerExplore({ page = Page.FEATURES }, { page=Page.SHOP },experimental)
                     Page.WELCOME -> if(debug)LoginPreview { localPreview=true;page=Page.HOME } else LocalWelcome { if(onboarding.accept()){localAccepted=true;page=Page.HOME;true}else false }
                     Page.CAPABILITIES -> Capabilities()
-                    Page.PRIVACY -> Privacy { vm.clearPreview { PreviewServiceDates(context).clear(); PreviewRenewalScheduler(context).clear(); prefs.clear(); profile = ConsumerProfile(); selectedId = null; editingId = null; if(!debug){onboarding.reset();localAccepted=false;page=Page.WELCOME}else page=Page.HOME } }
+                    Page.PRIVACY -> Privacy(vm.busy,vm::exportLocal,vm.journey!=null) { vm.clearPreview { PreviewServiceDates(context).clear(); PreviewRenewalScheduler(context).clear(); prefs.clear(); profile = ConsumerProfile(); selectedId = null; editingId = null; if(!debug){onboarding.reset();localAccepted=false;page=Page.WELCOME}else page=Page.HOME } }
                 }
             }
         }
@@ -381,16 +382,43 @@ private fun Capabilities() = Body {
     item { Text("Vehicle-specific checks depend on equipment fitted. Follow the manufacturer's manual; unknown checks cannot establish safety.") }
 }
 @Composable
-private fun Privacy(clear: () -> Unit) {
+private fun Privacy(busy:Boolean,export:suspend ()->String,activeTrip:Boolean,clear: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
+    val context=LocalContext.current
+    val scope=rememberCoroutineScope()
+    var exporting by remember{mutableStateOf(false)}
+    var pending by remember{mutableStateOf<String?>(null)}
+    var message by remember{mutableStateOf("")}
+    val picker=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")){uri->
+        val data=pending
+        pending=null
+        if(uri!=null&&data!=null){
+            scope.launch{
+                try{
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){context.contentResolver.openOutputStream(uri,"wt")?.use{it.write(data.toByteArray(Charsets.UTF_8))}?:error("Output unavailable")}
+                    message="Local records exported."
+                }catch(e:CancellationException){throw e}catch(_:Exception){message="Export could not be saved; inspect the destination file."}finally{exporting=false}
+            }
+        }else{exporting=false;message="Export cancelled."}
+    }
     Body {
         item { Text("Your local data", style = MaterialTheme.typography.titleLarge) }
         item { Text("Vehicle profiles, inspection summaries, journeys and trusted contacts are stored locally. No cloud transmission or account.") }
-        item { OutlinedButton(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) { Text("Clear all local data") } }
+        item { Text("Export creates an unencrypted JSON file at a destination you choose. It may contain personal details, trip history and trusted contacts. Protect the file; TripGuard cannot delete external copies.") }
+        item { OutlinedButton(enabled=!busy&&!exporting,onClick={
+            exporting=true;message=""
+            scope.launch{
+                try{pending=export();picker.launch("tripguard-local-records.json")}
+                catch(e:CancellationException){throw e}catch(_:Exception){pending=null;exporting=false;message="Export unavailable or exceeds the supported size limit."}
+            }
+        },modifier=Modifier.fillMaxWidth()){Text("Export local records")} }
+        if(message.isNotBlank())item{Text(message)}
+        if(activeTrip)item{Text("End the active trip before clearing records.")}
+        item { OutlinedButton(enabled=!busy&&!exporting&&!activeTrip,onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) { Text("Clear all local data") } }
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },
         title = { Text("Clear local records?") },
         text = { Text("All vehicle profiles, observations, journeys and trusted contacts will be removed. This cannot be undone.") },
-        confirmButton = { TextButton(onClick = { confirm = false; clear() }) { Text("Clear data") } },
+        confirmButton = { TextButton(enabled=!activeTrip&&!busy&&!exporting,onClick = { confirm = false; clear() }) { Text("Clear data") } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
 }

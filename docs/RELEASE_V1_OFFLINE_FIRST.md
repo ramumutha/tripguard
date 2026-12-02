@@ -36,3 +36,6 @@ Connected branch feat/core-completion at f12d109: 183 domain +80 instrumentation
 
 ## R1–R3 candidate
 R01: local onboarding and persistent acknowledgement implemented for non-debug build; restart/reset acceptance pending. R02/R12/R14/R19: public paths for unqualified OBD, capture previews, future features and subscription hidden; debug retained; full release UI audit pending. R10: deterministic rules integrated in planner and planned trips; tests authored, not run. Target 387 cumulative; release work packages not closed until qualification. R4 next: local privacy/export/security and offline qualification.
+
+## R1–R3 regression receipt and R4–R6 candidate
+891997e qualified 387/387 (debug fixtures, no production acceptance). R11: logical bounded export and active-trip clear guard implemented; storage encryption and retention remain open. R07: scheduler improvements authored; device delivery/reboot pending. R08/R09: existing external maps/SOS preserved, connected route panel hidden in public mode; physical GPS/dialer qualification pending. Target 392 cumulative; no new tests executed yet. Next R8 non-debug acceptance build and R9 manual release qualification, plus outstanding R4/R6 gates.

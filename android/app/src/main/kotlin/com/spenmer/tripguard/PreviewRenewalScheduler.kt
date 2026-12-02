@@ -29,7 +29,7 @@ internal class PreviewRenewalScheduler(private val context:Context){
     private fun pending()=PendingIntent.getBroadcast(context,7231,Intent(context,PreviewRenewalReceiver::class.java).setAction("com.spenmer.tripguard.RENEWAL_REVIEW"),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     fun enable(value:Boolean){
         prefs.edit().putBoolean("enabled",value).commit()
-        if(value&&permitted())schedule() else cancel()
+        if(value&&permitted())deliver() else cancel()
     }
     fun update(vehicles:List<VehicleRow>){
         val dates=JSONObject()
@@ -39,26 +39,32 @@ internal class PreviewRenewalScheduler(private val context:Context){
             dates.put(v.id+":fitness",v.fitnessExpiry)
             dates.put(v.id+":service",PreviewServiceDates(context).get(v.id))
         }
-        prefs.edit().putString("dates",dates.toString()).commit()
+        replaceDates(dates)
         if(enabled()&&permitted())schedule()
     }
     fun updateService(id:String,date:String){
         val dates=JSONObject(prefs.getString("dates","{}")?:"{}")
         dates.put(id+":service",date)
-        prefs.edit().putString("dates",dates.toString()).commit()
+        replaceDates(dates)
         if(enabled()&&permitted())schedule()
     }
     fun removeVehicle(id:String){
         val dates=JSONObject(prefs.getString("dates","{}")?:"{}")
         dates.keys().asSequence().filter{it.startsWith(id+":")}.toList().forEach{dates.remove(it)}
-        prefs.edit().putString("dates",dates.toString()).commit()
+        replaceDates(dates)
         notifications.cancel(7231)
+    }
+    private fun replaceDates(dates:JSONObject){
+        val old=JSONObject(prefs.getString("dates","{}")?:"{}")
+        val delivered=JSONObject(prefs.getString("delivered","{}")?:"{}")
+        delivered.keys().asSequence().toList().forEach{key->if(!dates.has(key)||old.optString(key)!=dates.optString(key))delivered.remove(key)}
+        check(prefs.edit().putString("dates",dates.toString()).putString("delivered",delivered.toString()).commit())
     }
     fun clear(){cancel();prefs.edit().clear().commit()}
     private fun cancel(){alarms.cancel(pending());notifications.cancel(7231)}
     fun schedule(){
         if(!enabled()||!permitted())return
-        val next=ZonedDateTime.now().plusDays(1).withHour(9).withMinute(0).withSecond(0).withNano(0)
+        val next=ReminderSchedule.next(ZonedDateTime.now())
         alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next.toInstant().toEpochMilli(),pending())
     }
     fun due(today:LocalDate):Map<String,String>{
@@ -90,7 +96,7 @@ internal class PreviewRenewalScheduler(private val context:Context){
 class PreviewRenewalReceiver:BroadcastReceiver(){
     override fun onReceive(context:Context,intent:Intent){
         if(intent.action=="com.spenmer.tripguard.RENEWAL_REVIEW")runCatching{PreviewRenewalScheduler(context).deliver()}
-        else if(intent.action==Intent.ACTION_BOOT_COMPLETED)runCatching{PreviewRenewalScheduler(context).schedule()}
+        else if(intent.action in setOf(Intent.ACTION_BOOT_COMPLETED,Intent.ACTION_TIME_CHANGED,Intent.ACTION_TIMEZONE_CHANGED,Intent.ACTION_MY_PACKAGE_REPLACED))runCatching{PreviewRenewalScheduler(context).schedule()}
     }
 }
 
@@ -109,7 +115,7 @@ internal fun RenewalNotificationSettings(vehicles:List<VehicleRow>){
         else if(Build.VERSION.SDK_INT>=33&&!scheduler.permitted())request.launch(Manifest.permission.POST_NOTIFICATIONS)
         else{enabled=scheduler.permitted();scheduler.update(vehicles);scheduler.enable(enabled)}
     });Text("Enable reminders",Modifier.padding(start=12.dp,top=12.dp))}
-    Text("Local preview only. Daily approximate scheduling, subject to Android notification permission and battery restrictions. No guaranteed delivery.",style=MaterialTheme.typography.bodySmall)
+    Text("On-device reminders. Daily approximate scheduling, subject to Android notification permission and battery restrictions. No guaranteed delivery.",style=MaterialTheme.typography.bodySmall)
     if(!scheduler.permitted())Text("Notifications are disabled in Android settings.")
 }
 @Composable
