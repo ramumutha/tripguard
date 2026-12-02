@@ -16,12 +16,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.unit.dp
 
-data class ConsumerProfile(val name:String="",val phone:String="",val email:String="",val defaultVehicleId:String="",val advanceKm:Int=5)
+data class ConsumerProfile(val name:String="",val phone:String="",val email:String="",val defaultVehicleId:String="",val advanceKm:Int=5,val aiRequested:Boolean=false)
 
 internal class ConsumerPreferences(context:Context) {
     private val store=context.getSharedPreferences("tripguard-consumer-preview",Context.MODE_PRIVATE)
-    fun read()=ConsumerProfile(store.getString("name","").orEmpty(),store.getString("phone","").orEmpty(),store.getString("email","").orEmpty(),store.getString("defaultVehicle","").orEmpty(),store.getInt("advanceKm",5))
-    fun write(p:ConsumerProfile) { store.edit().putString("name",p.name).putString("phone",p.phone).putString("email",p.email).putString("defaultVehicle",p.defaultVehicleId).putInt("advanceKm",p.advanceKm).apply() }
+    fun read()=ConsumerProfile(store.getString("name","").orEmpty(),store.getString("phone","").orEmpty(),store.getString("email","").orEmpty(),store.getString("defaultVehicle","").orEmpty(),store.getInt("advanceKm",5),store.getBoolean("aiRequested",false))
+    fun write(p:ConsumerProfile) { store.edit().putString("name",p.name).putString("phone",p.phone).putString("email",p.email).putString("defaultVehicle",p.defaultVehicleId).putInt("advanceKm",p.advanceKm).putBoolean("aiRequested",p.aiRequested).apply() }
     fun clear() {store.edit().clear().apply()}
 }
 
@@ -121,7 +121,8 @@ internal fun ConsumerSettings(profile:ConsumerProfile,vehicles:List<VehicleRow>,
         items(vehicles,key={it.id}){v->Row(verticalAlignment=Alignment.CenterVertically){RadioButton(selected=profile.defaultVehicleId==v.id,onClick={save(profile.copy(defaultVehicleId=v.id))});Text(v.name)}}
         item{Text("Advance facility reminder preference",style=MaterialTheme.typography.titleMedium);Text("Saved preference only. Live route reminders are not connected.")}
         item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf(3,5,10).forEach{km->FilterChip(selected=profile.advanceKm==km,onClick={save(profile.copy(advanceKm=km))},label={Text("$km km")})}}}
-        item{Text("Language, notification permissions and retention controls require further implementation.")}
+        item{RenewalNotificationSettings(vehicles)}
+        item{Text("Language and retention controls require further implementation.")}
     }
 }
 @Composable

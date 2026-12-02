@@ -174,8 +174,8 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
                     Page.FEATURE -> FeaturePreview(feature, openFeature) { page = Page.FEATURES }
                     Page.GARAGE -> ConsumerVehicles(vm.vehicleRows, defaultVehicle?.id, { updateProfile(profile.copy(defaultVehicleId = it)) }, { returnTo = Page.GARAGE; editingId = null; page = Page.ADD }, { returnTo = Page.GARAGE; page = Page.RC_CAPTURE }, { returnTo = Page.GARAGE; editingId = it.id; page = Page.ADD }, { selectedId = it.id; inspectionTrip = ""; inspectionPhase = "VEHICLE"; page = Page.INSPECTION }, { selectedId = it.id; page = Page.HISTORY })
                     Page.ADD -> VehicleForm(vm.vehicleRows.firstOrNull { it.id == editingId }, {
-                        vm.save(it) { page = returnTo }
-                    }, { vm.remove(it) { PreviewServiceDates(context).remove(it); page = returnTo } }, { page = returnTo })
+                        vm.save(it) { PreviewRenewalScheduler(context).update(vm.vehicleRows.filterNot { row -> row.id==it.id }+it); page = returnTo }
+                    }, { vm.remove(it) { PreviewServiceDates(context).remove(it); PreviewRenewalScheduler(context).removeVehicle(it); page = returnTo } }, { page = returnTo })
                     Page.INSPECTION -> Inspection(if(inspectionPhase=="VEHICLE") vm.vehicles else vm.vehicles.filter { it.id==selectedId }, selectedId, {
                         selectedId = it.vehicleId
                         vm.record(it.copy(tripId=inspectionTrip, phase=inspectionPhase)) { page = if (inspectionPhase == "VEHICLE") Page.HISTORY else Page.JOURNEY }
@@ -195,7 +195,7 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
                         else key(evidenceTrip) { val routeEvents by remember(evidenceTrip){vm.tripEvents(evidenceTrip)}.collectAsState(initial=emptyList()); val routeSamples by remember(evidenceTrip){vm.telemetry(evidenceTrip)}.collectAsState(initial=emptyList()); RouteExperience(plan?.origin ?: active!!.origin,plan?.destination ?: active!!.destination,plan?.stops ?: active!!.stops,plan?.routePreference ?: active!!.routePreference,plan?.distanceKm ?: active!!.distanceKm,profile.advanceKm,vm.busy,routeEvents,{note,after->vm.saveOfflineStop(evidenceTrip,note,after)},evidenceTrip,plan?.vehicleId ?: active!!.vehicleId,routeSamples,{page=Page.OBD},{page=Page.EVIDENCE},{page=Page.RESCUE}){kind,detail,after->vm.recordRouteAction(evidenceTrip,kind,detail,after)} }
                     }
                     Page.OFFLINE -> OfflineSafety(evidenceTrip, vm.busy, {vm.reviewOffline(evidenceTrip)}, {page=Page.RESCUE})
-                    Page.SUBSCRIPTION -> SubscriptionPreview()
+                    Page.SUBSCRIPTION -> SubscriptionPreferences(profile,updateProfile)
                     Page.SHOP -> AccessoryPreview()
                     Page.PREPARE -> JourneyPreparation { page = Page.JOURNEY }
                     Page.REST_STOP -> RestStop { selectedId = null; page = Page.INSPECTION }
@@ -207,7 +207,7 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
                     Page.EXPLORE -> ConsumerExplore({ page = Page.FEATURES }, { page=Page.SHOP })
                     Page.WELCOME -> LoginPreview { if(debug){localPreview = true; page = Page.HOME} }
                     Page.CAPABILITIES -> Capabilities()
-                    Page.PRIVACY -> Privacy { vm.clearPreview { PreviewServiceDates(context).clear(); prefs.clear(); profile = ConsumerProfile(); selectedId = null; editingId = null; page = Page.HOME } }
+                    Page.PRIVACY -> Privacy { vm.clearPreview { PreviewServiceDates(context).clear(); PreviewRenewalScheduler(context).clear(); prefs.clear(); profile = ConsumerProfile(); selectedId = null; editingId = null; page = Page.HOME } }
                 }
             }
         }

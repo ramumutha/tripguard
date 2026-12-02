@@ -49,12 +49,12 @@ internal fun VehicleReminderPanel(vehicle:VehicleRow,today:()->LocalDate={LocalD
         if(value.isNotBlank())Text(value,style=MaterialTheme.typography.bodySmall)
     }
     TextButton(onClick={draft=date;error=false;editing=true}){Text("Set next service date")}
-    Text("Based on dates you entered. Not verified policy coverage or manufacturer service interval. In-app reminders only; no scheduled notifications.",style=MaterialTheme.typography.bodySmall)
+    Text("Based on dates you entered. Not verified policy coverage or manufacturer service interval. Enable approximate scheduled notifications in App settings.",style=MaterialTheme.typography.bodySmall)
     if(editing)AlertDialog(onDismissRequest={editing=false},title={Text("Next service date")},text={
         Column{OutlinedTextField(draft,{draft=it.take(10)},label={Text("YYYY-MM-DD")},isError=!VehicleReminderPolicy.validDate(draft),singleLine=true)
             Text("Leave blank to remove the reminder.")
             if(error)Text("Could not save date. Try again.")}
-    },confirmButton={TextButton(onClick={if(store.set(vehicle.id,draft)){date=draft;editing=false}else error=true},enabled=VehicleReminderPolicy.validDate(draft)){Text("Save service date")}},dismissButton={TextButton(onClick={editing=false}){Text("Cancel")}})
+    },confirmButton={TextButton(onClick={if(store.set(vehicle.id,draft)){date=draft;PreviewRenewalScheduler(context).updateService(vehicle.id,draft);editing=false}else error=true},enabled=VehicleReminderPolicy.validDate(draft)){Text("Save service date")}},dismissButton={TextButton(onClick={editing=false}){Text("Cancel")}})
 }
 
 @Composable
