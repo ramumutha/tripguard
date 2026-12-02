@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 
 @Composable
-internal fun TripCentre(plans:List<PlannedTripRow>,active:JourneyRow?,completed:List<CompletedJourneyRow>,vehicles:List<VehicleRow>,busy:Boolean,newTrip:()->Unit,begin:(PlannedTripRow)->Unit,delete:(String)->Unit,end:()->Unit,inspect:(String?,String,String)->Unit,evidence:(String)->Unit,sos:()->Unit,offline:(String)->Unit,obd:(String)->Unit,route:(String)->Unit) {
+internal fun TripCentre(plans:List<PlannedTripRow>,active:JourneyRow?,completed:List<CompletedJourneyRow>,vehicles:List<VehicleRow>,busy:Boolean,newTrip:()->Unit,begin:(PlannedTripRow)->Unit,delete:(String)->Unit,end:()->Unit,inspect:(String?,String,String)->Unit,evidence:(String)->Unit,sos:()->Unit,offline:(String)->Unit,obd:(String)->Unit,route:(String)->Unit,experimental:Boolean=true) {
     var filter by rememberSaveable{mutableStateOf("All")}
     var pendingStart by remember{mutableStateOf<PlannedTripRow?>(null)}
     var pendingDelete by remember{mutableStateOf<PlannedTripRow?>(null)}
@@ -28,7 +28,7 @@ internal fun TripCentre(plans:List<PlannedTripRow>,active:JourneyRow?,completed:
                 Text("Local journey · Live monitoring unavailable",color=MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick={route(active.tripId)},enabled=active.tripId.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("Route and stops")}
                 Text("Rest-stop checks",style=MaterialTheme.typography.titleMedium)
-                TextButton(onClick={obd(active.tripId)},enabled=active.tripId.isNotBlank()){Text("Read OBD at rest stop")}
+                if(experimental)TextButton(onClick={obd(active.tripId)},enabled=active.tripId.isNotBlank()){Text("Read OBD at rest stop")}
                 TextButton(onClick={inspect(active.vehicleId.takeIf{it.isNotBlank()},active.tripId,"DURING")}){Text("Rest-stop vehicle check")}
                 TextButton(onClick={evidence(active.tripId)}){Text("Trip evidence")}
                 TextButton(onClick=sos){Text("Roadside assistance")}
@@ -43,11 +43,14 @@ internal fun TripCentre(plans:List<PlannedTripRow>,active:JourneyRow?,completed:
                 Text(plan.destination,style=MaterialTheme.typography.titleLarge);Text(plan.origin+" → "+plan.destination);Text(plan.vehicleName+" · "+plan.departure.ifBlank{"Date not set"})
                 Button(onClick={route(plan.id)},modifier=Modifier.fillMaxWidth()){Text("Review route and stops")}
                 Text("Preparation",style=MaterialTheme.typography.titleMedium)
-                Text("Check vehicle, documents, route precautions, rest stops, fuel or charging and emergency contacts.")
+                vehicles.firstOrNull{it.id==plan.vehicleId}?.let{v->
+                    com.spenmer.tripguard.domain.JourneyPreparationRules.advise(plan.distanceKm,plan.terrain,v.kind,v.propulsion,v.insuranceExpiry,v.pucExpiry,v.fitnessExpiry,java.time.LocalDate.now()).forEach{Text("• "+it.message,style=MaterialTheme.typography.bodySmall)}
+                }
+                Text("On-device preparation rules · Not a safety certification.",style=MaterialTheme.typography.labelSmall)
                 Text("Vehicle / passenger travel insurance: review coverage independently. No booking or quote connected.")
                 TextButton(onClick={inspect(plan.vehicleId,plan.id,"BEFORE")},enabled=vehicles.any{it.id==plan.vehicleId}){Text("Pre-trip vehicle check")}
                 TextButton(onClick={evidence(plan.id)}){Text("Preparation evidence")}
-                TextButton(onClick={obd(plan.id)}){Text("Read pre-trip OBD snapshot")}
+                if(experimental)TextButton(onClick={obd(plan.id)}){Text("Read pre-trip OBD snapshot")}
                 TextButton(onClick={offline(plan.id)}){Text("Review offline safety")}
                 Button(onClick={pendingStart=plan},enabled=active==null&&!busy&&vehicles.any{it.id==plan.vehicleId},modifier=Modifier.fillMaxWidth()){Text("Start trip")}
                 TextButton(onClick={pendingDelete=plan},enabled=!busy){Text("Remove plan")}

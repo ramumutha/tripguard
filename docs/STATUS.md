@@ -319,3 +319,6 @@ Operator receipt f12d109: 183 domain +80 instrumentation +113 backend=376/376 PA
 
 ## V1 offline-first release direction
 Canonical scope: docs/RELEASE_V1_OFFLINE_FIRST.md. Connected baseline preserved in history at f12d109; independent release work continues on feat/core-completion, the sole active development branch. The temporary release/v1-offline-first branch is superseded; do not develop on it. No public release authorization implied.
+
+## V1 R1/R2/R3 candidate — 2026-12-02
+Non-debug local onboarding with versioned acknowledgement, persisted local use and no account/session creation; debug preview preserved for existing test suite. Public profile and navigation hide future features, subscriptions, RC/visual capture previews and unqualified OBD entry; page guard blocks those routes. Route tabs omit diagnostic panel. Deterministic preparation rules based on entered distance, terrain, propulsion, vehicle type and renewal dates integrated in planner review and saved plans. Ten domain and one instrumentation tests authored, target 193 domain +81 instrumentation +113 prior backend=387. NOT RUN. Non-debug APK manual acceptance, full unavailable-service UI audit, voice gate, local storage/privacy/export, real device notifications/GPS/SOS, hardware and signing remain open. No Room migration, dependencies, new branch or CI.

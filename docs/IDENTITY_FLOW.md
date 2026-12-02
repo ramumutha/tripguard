@@ -19,3 +19,6 @@ Account workspace now supports vehicle fields and versioned editing, planned tri
 
 ## C6b.5a fresh verification boundary
 Main server requires a fresh grant for account erasure. POST /api/v2/identity/fresh/challenge issues a session/account-bound nonce valid 120 seconds; POST /api/v2/identity/fresh/verify consumes the challenge and calls a qualified nonce-verifying adapter, checks exact stable issuer/subject, rejects proof replay, and creates a session-bound grant valid 120 seconds. No qualified adapter configured; fail closed. Existing development tokeninfo is not eligible. Android in-memory session uses both wall and monotonic deadlines; no offline restart authorization. Live gateway activation and provider proof acquisition remain pending.
+
+## V1 local-only product mode
+Non-debug V1 local onboarding uses a versioned on-device acknowledgement, not an identity proof or server session. Debug preview remains explicit and separate. Verified account state cannot implicitly open local records. Connected auth deferred; no mandatory login for V1. Local privacy, storage and release acceptance remain mandatory.

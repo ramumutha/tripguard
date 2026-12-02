@@ -135,14 +135,21 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
         override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T = AccountController(null) as T
     } })
     LaunchedEffect(account) { while(true){ account.recheck(); kotlinx.coroutines.delay(1000) } }
-    val previewAccess = AccountAccessPolicy.previewAllowed(debug,localPreview,account.stage)
+    val onboarding=remember(context){LocalOnboarding(context)}
+    var localAccepted by remember{mutableStateOf(onboarding.accepted())}
+    val publicLocal=!debug && com.spenmer.tripguard.domain.OfflineReleasePolicy.localAllowed(localAccepted,account.stage)
+    val previewAccess = publicLocal || AccountAccessPolicy.previewAllowed(debug,localPreview,account.stage)
+    LaunchedEffect(publicLocal){if(publicLocal&&page==Page.WELCOME)page=Page.HOME}
+    val experimental=com.spenmer.tripguard.domain.OfflineReleasePolicy.experimentalAllowed(debug)
+    val unavailable= setOf(Page.FEATURES,Page.FEATURE,Page.SUBSCRIPTION,Page.CAPABILITIES,Page.OBD,Page.RC_CAPTURE,Page.VISUAL_CAPTURE)
+    LaunchedEffect(page,experimental){if(!experimental&&page in unavailable)page=Page.HOME}
     val prefs = remember { ConsumerPreferences(context) }
     var profile by remember { mutableStateOf(prefs.read()) }
     val updateProfile: (ConsumerProfile) -> Unit = { prefs.write(it); profile = it }
     val defaultVehicle = vm.vehicleRows.firstOrNull { it.id == profile.defaultVehicleId }
     val openFeature: (Feature) -> Unit = { feature = it; page = Page.FEATURE }
     val navigate: (Page) -> Unit = { page = it }
-    BackHandler(page != Page.HOME && page != Page.WELCOME) { page = if (!localPreview) Page.WELCOME else when (page) { Page.FEATURE -> Page.FEATURES; Page.FEATURES -> Page.SETTINGS; Page.PERSONAL, Page.PREFERENCES, Page.SUBSCRIPTION -> Page.SETTINGS; Page.PLAN, Page.EVIDENCE, Page.OFFLINE, Page.OBD, Page.ROUTE -> Page.JOURNEY; Page.SHOP -> Page.EXPLORE; Page.HISTORY -> Page.GARAGE; Page.INSPECTION -> if (inspectionPhase == "VEHICLE") Page.GARAGE else Page.JOURNEY; Page.ADD -> returnTo; Page.RC_CAPTURE -> returnTo; Page.VISUAL_CAPTURE -> Page.INSPECTION; Page.PREPARE, Page.REST_STOP -> Page.JOURNEY; Page.CONTACTS -> Page.RESCUE; else -> Page.HOME } }
+    BackHandler(page != Page.HOME && page != Page.WELCOME) { page = if (!previewAccess) Page.WELCOME else when (page) { Page.FEATURE -> Page.FEATURES; Page.FEATURES -> Page.SETTINGS; Page.PERSONAL, Page.PREFERENCES, Page.SUBSCRIPTION -> Page.SETTINGS; Page.PLAN, Page.EVIDENCE, Page.OFFLINE, Page.OBD, Page.ROUTE -> Page.JOURNEY; Page.SHOP -> Page.EXPLORE; Page.HISTORY -> Page.GARAGE; Page.INSPECTION -> if (inspectionPhase == "VEHICLE") Page.GARAGE else Page.JOURNEY; Page.ADD -> returnTo; Page.RC_CAPTURE -> returnTo; Page.VISUAL_CAPTURE -> Page.INSPECTION; Page.PREPARE, Page.REST_STOP -> Page.JOURNEY; Page.CONTACTS -> Page.RESCUE; else -> Page.HOME } }
     Scaffold(
         topBar = { TopAppBar(title = { Text(if (page == Page.WELCOME) "" else if (page == Page.HOME) "TripGuard" else page.title) },
             actions = { if (page != Page.RESCUE) Button(onClick = { page = Page.RESCUE }, colors = ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error), shape=RoundedCornerShape(8.dp)) { Text("SOS") } }) },
@@ -158,33 +165,33 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if (previewAccess && page != Page.WELCOME) Text("Local preview · No live monitoring", Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (previewAccess && page != Page.WELCOME) Text(if(debug)"Local preview · No live monitoring" else "On-device records · No live monitoring", Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (previewAccess && vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if(previewAccess) vm.failure?.let { message -> Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) { Text(message, Modifier.weight(1f)); TextButton(onClick = vm::dismissFailure) { Text("Dismiss") } } }
             Box(Modifier.weight(1f)) {
                 if(page!=Page.RESCUE && account.stage!=AccountStage.SIGNED_OUT){
                     VerifiedAccountPanel(account)
                 } else if(page!=Page.RESCUE && !previewAccess){
-                    LoginPreview { if(debug){localPreview=true;page=Page.HOME} }
+                    if(debug)LoginPreview { localPreview=true;page=Page.HOME } else LocalWelcome { if(onboarding.accept()){localAccepted=true;page=Page.HOME;true}else false }
                 } else if (page != Page.RESCUE && page != Page.WELCOME && !vm.ready) {
                     Column(Modifier.padding(16.dp)) { Text("Local storage is loading or unavailable."); if (vm.failure != null) Text("Restart the app to retry.") }
-                } else when(page) {
+                } else if(!experimental&&page in unavailable){Text("Not available in this release.")} else when(page) {
                     Page.HOME -> ConsumerHome(profile, defaultVehicle, vm.journey, vm.completedJourneys, navigate, { selectedId = defaultVehicle?.id; inspectionTrip = ""; inspectionPhase = "VEHICLE"; page = Page.INSPECTION }, vm.plans,{planId=UUID.randomUUID().toString();page=Page.PLAN},{evidenceTrip=it;page=Page.ROUTE})
                     Page.FEATURES -> FeatureCatalogue(openFeature)
                     Page.FEATURE -> FeaturePreview(feature, openFeature) { page = Page.FEATURES }
-                    Page.GARAGE -> ConsumerVehicles(vm.vehicleRows, defaultVehicle?.id, { updateProfile(profile.copy(defaultVehicleId = it)) }, { returnTo = Page.GARAGE; editingId = null; page = Page.ADD }, { returnTo = Page.GARAGE; page = Page.RC_CAPTURE }, { returnTo = Page.GARAGE; editingId = it.id; page = Page.ADD }, { selectedId = it.id; inspectionTrip = ""; inspectionPhase = "VEHICLE"; page = Page.INSPECTION }, { selectedId = it.id; page = Page.HISTORY })
+                    Page.GARAGE -> ConsumerVehicles(vm.vehicleRows, defaultVehicle?.id, { updateProfile(profile.copy(defaultVehicleId = it)) }, { returnTo = Page.GARAGE; editingId = null; page = Page.ADD }, { returnTo = Page.GARAGE; page = Page.RC_CAPTURE }, { returnTo = Page.GARAGE; editingId = it.id; page = Page.ADD }, { selectedId = it.id; inspectionTrip = ""; inspectionPhase = "VEHICLE"; page = Page.INSPECTION }, { selectedId = it.id; page = Page.HISTORY },experimental)
                     Page.ADD -> VehicleForm(vm.vehicleRows.firstOrNull { it.id == editingId }, {
                         vm.save(it) { PreviewRenewalScheduler(context).update(vm.vehicleRows.filterNot { row -> row.id==it.id }+it); page = returnTo }
                     }, { vm.remove(it) { PreviewServiceDates(context).remove(it); PreviewRenewalScheduler(context).removeVehicle(it); page = returnTo } }, { page = returnTo })
                     Page.INSPECTION -> Inspection(if(inspectionPhase=="VEHICLE") vm.vehicles else vm.vehicles.filter { it.id==selectedId }, selectedId, {
                         selectedId = it.vehicleId
                         vm.record(it.copy(tripId=inspectionTrip, phase=inspectionPhase)) { page = if (inspectionPhase == "VEHICLE") Page.HISTORY else Page.JOURNEY }
-                    }, { editingId = null; page = Page.ADD }, { page = Page.VISUAL_CAPTURE })
+                    }, { editingId = null; page = Page.ADD }, { page = Page.VISUAL_CAPTURE },experimental)
                     Page.HISTORY -> History(vm.history.filter { selectedId == null || it.vehicleId == selectedId }, { page = Page.INSPECTION })
                     Page.RC_CAPTURE -> CapturePreview(true) { editingId = null; page = Page.ADD }
                     Page.VISUAL_CAPTURE -> CapturePreview(false) { page = Page.INSPECTION }
                     Page.JOURNEY -> TripCentre(vm.plans, vm.journey, vm.completedJourneys, vm.vehicleRows, vm.busy, { planId=UUID.randomUUID().toString(); page=Page.PLAN }, vm::beginPlan, vm::deletePlan, vm::endJourney,
-                        { id, trip, phase -> selectedId=id; inspectionTrip=trip; inspectionPhase=phase; page=Page.INSPECTION }, { evidenceTrip=it; page=Page.EVIDENCE }, { page=Page.RESCUE }, { evidenceTrip=it; page=Page.OFFLINE }, { evidenceTrip=it; page=Page.OBD }, { evidenceTrip=it; page=Page.ROUTE })
+                        { id, trip, phase -> selectedId=id; inspectionTrip=trip; inspectionPhase=phase; page=Page.INSPECTION }, { evidenceTrip=it; page=Page.EVIDENCE }, { page=Page.RESCUE }, { evidenceTrip=it; page=Page.OFFLINE }, { evidenceTrip=it; page=Page.OBD }, { evidenceTrip=it; page=Page.ROUTE },experimental)
                     Page.PLAN -> plannerState.SaveableStateProvider(planId) { JourneyPlanner(vm.vehicleRows, defaultVehicle?.id, null, emptyList(), vm.busy, vm::startJourney, vm::endJourney, { returnTo=Page.PLAN; editingId=null; page=Page.ADD }, { selectedId=it; inspectionTrip=""; inspectionPhase="VEHICLE"; page=Page.INSPECTION }, planId, { vm.savePlan(it) { page=Page.JOURNEY } }) }
                     Page.EVIDENCE -> { val events by remember(evidenceTrip){vm.tripEvents(evidenceTrip)}.collectAsState(initial=emptyList()); val samples by remember(evidenceTrip){vm.telemetry(evidenceTrip)}.collectAsState(initial=emptyList()); TripEvidence(evidenceTrip, vm.history, events, samples) }
                     Page.OBD -> { val plan=vm.plans.firstOrNull{it.id==evidenceTrip}; val active=vm.journey?.takeIf{it.tripId==evidenceTrip}; if(plan==null && active==null) Text("Trip unavailable") else ObdSnapshotScreen(evidenceTrip,plan?.vehicleId ?: active!!.vehicleId,if(plan!=null)"BEFORE" else "DURING",plan?.vehicleName ?: active!!.vehicleName,vm.busy){vm.saveDiagnosticSnapshot(evidenceTrip,plan?.vehicleId ?: active!!.vehicleId,if(plan!=null)"BEFORE" else "DURING",it){page=Page.EVIDENCE}} }
@@ -192,7 +199,7 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
                         val plan=vm.plans.firstOrNull{it.id==evidenceTrip}
                         val active=vm.journey?.takeIf{it.tripId==evidenceTrip}
                         if(plan==null&&active==null) Text("Trip unavailable")
-                        else key(evidenceTrip) { val routeEvents by remember(evidenceTrip){vm.tripEvents(evidenceTrip)}.collectAsState(initial=emptyList()); val routeSamples by remember(evidenceTrip){vm.telemetry(evidenceTrip)}.collectAsState(initial=emptyList()); RouteExperience(plan?.origin ?: active!!.origin,plan?.destination ?: active!!.destination,plan?.stops ?: active!!.stops,plan?.routePreference ?: active!!.routePreference,plan?.distanceKm ?: active!!.distanceKm,profile.advanceKm,vm.busy,routeEvents,{note,after->vm.saveOfflineStop(evidenceTrip,note,after)},evidenceTrip,plan?.vehicleId ?: active!!.vehicleId,routeSamples,{page=Page.OBD},{page=Page.EVIDENCE},{page=Page.RESCUE}){kind,detail,after->vm.recordRouteAction(evidenceTrip,kind,detail,after)} }
+                        else key(evidenceTrip) { val routeEvents by remember(evidenceTrip){vm.tripEvents(evidenceTrip)}.collectAsState(initial=emptyList()); val routeSamples by remember(evidenceTrip){vm.telemetry(evidenceTrip)}.collectAsState(initial=emptyList()); RouteExperience(plan?.origin ?: active!!.origin,plan?.destination ?: active!!.destination,plan?.stops ?: active!!.stops,plan?.routePreference ?: active!!.routePreference,plan?.distanceKm ?: active!!.distanceKm,profile.advanceKm,vm.busy,routeEvents,{note,after->vm.saveOfflineStop(evidenceTrip,note,after)},evidenceTrip,plan?.vehicleId ?: active!!.vehicleId,routeSamples,{page=Page.OBD},{page=Page.EVIDENCE},{page=Page.RESCUE},experimental){kind,detail,after->vm.recordRouteAction(evidenceTrip,kind,detail,after)} }
                     }
                     Page.OFFLINE -> OfflineSafety(evidenceTrip, vm.busy, {vm.reviewOffline(evidenceTrip)}, {page=Page.RESCUE})
                     Page.SUBSCRIPTION -> SubscriptionPreferences(profile,updateProfile)
@@ -201,13 +208,13 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
                     Page.REST_STOP -> RestStop { selectedId = null; page = Page.INSPECTION }
                     Page.CONTACTS -> TrustedContacts(vm.contacts, vm.busy, vm::saveContact, vm::removeContact)
                     Page.RESCUE -> Rescue(if (previewAccess) ({ page = Page.CONTACTS }) else null)
-                    Page.SETTINGS -> ConsumerProfileScreen(profile, navigate, { localPreview = false; selectedId = null; editingId = null; page = Page.WELCOME })
-                    Page.PERSONAL -> PersonalDetails(profile) { updateProfile(it); page = Page.SETTINGS }
+                    Page.SETTINGS -> ConsumerProfileScreen(profile, navigate, { localPreview = false; selectedId = null; editingId = null; page = Page.WELCOME },experimental)
+                    Page.PERSONAL -> PersonalDetails(profile,experimental) { updateProfile(it); page = Page.SETTINGS }
                     Page.PREFERENCES -> ConsumerSettings(profile, vm.vehicleRows, updateProfile)
-                    Page.EXPLORE -> ConsumerExplore({ page = Page.FEATURES }, { page=Page.SHOP })
-                    Page.WELCOME -> LoginPreview { if(debug){localPreview = true; page = Page.HOME} }
+                    Page.EXPLORE -> ConsumerExplore({ page = Page.FEATURES }, { page=Page.SHOP },experimental)
+                    Page.WELCOME -> if(debug)LoginPreview { localPreview=true;page=Page.HOME } else LocalWelcome { if(onboarding.accept()){localAccepted=true;page=Page.HOME;true}else false }
                     Page.CAPABILITIES -> Capabilities()
-                    Page.PRIVACY -> Privacy { vm.clearPreview { PreviewServiceDates(context).clear(); PreviewRenewalScheduler(context).clear(); prefs.clear(); profile = ConsumerProfile(); selectedId = null; editingId = null; page = Page.HOME } }
+                    Page.PRIVACY -> Privacy { vm.clearPreview { PreviewServiceDates(context).clear(); PreviewRenewalScheduler(context).clear(); prefs.clear(); profile = ConsumerProfile(); selectedId = null; editingId = null; if(!debug){onboarding.reset();localAccepted=false;page=Page.WELCOME}else page=Page.HOME } }
                 }
             }
         }
@@ -231,7 +238,7 @@ private fun ActionCard(title: String, detail: String, button: String, action: ()
     }
 }
 @Composable
-private fun Inspection(vehicles: List<Vehicle>, initialId: String?, save: (InspectionPreview) -> Unit, add: () -> Unit, capture: () -> Unit) {
+private fun Inspection(vehicles: List<Vehicle>, initialId: String?, save: (InspectionPreview) -> Unit, add: () -> Unit, capture: () -> Unit,experimental:Boolean=true) {
     var chosen by rememberSaveable { mutableStateOf(initialId ?: vehicles.firstOrNull()?.id) }
     LaunchedEffect(vehicles) { if (vehicles.none { it.id == chosen }) chosen = vehicles.firstOrNull()?.id }
     val vehicle = vehicles.firstOrNull { it.id == chosen }
@@ -259,7 +266,7 @@ private fun Inspection(vehicles: List<Vehicle>, initialId: String?, save: (Inspe
             items(vehicles, key = { it.id }) { v -> Row(verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(selected = chosen == v.id, onClick = { if (chosen != v.id && observations.isNotEmpty()) pendingVehicle = v.id else chosen = v.id }); Text(v.name)
             } }
-            item { OutlinedButton(onClick = capture, enabled = observations.isEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Preview visual capture") }; if (observations.isNotEmpty()) Text("Finish or leave this checklist before opening the separate camera preview.") }
+            if(experimental)item { OutlinedButton(onClick = capture, enabled = observations.isEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Preview visual capture") }; if (observations.isNotEmpty()) Text("Finish or leave this checklist before opening the separate camera preview.") }
             item { Text("Only inspect while safely parked. Follow the owner's manual. Unknown checks do not count as completed.") }
             if (vehicle != null) item {
                 val observed = checks.count { observations[it.id] in listOf(Observation.NO_VISIBLE_CONCERN, Observation.POTENTIAL_CONCERN, Observation.CRITICAL) }
@@ -377,7 +384,7 @@ private fun Capabilities() = Body {
 private fun Privacy(clear: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     Body {
-        item { Text("Your preview data", style = MaterialTheme.typography.titleLarge) }
+        item { Text("Your local data", style = MaterialTheme.typography.titleLarge) }
         item { Text("Vehicle profiles, inspection summaries, journeys and trusted contacts are stored locally. No cloud transmission or account.") }
         item { OutlinedButton(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) { Text("Clear all local data") } }
     }

@@ -15,7 +15,7 @@ import com.spenmer.tripguard.domain.*
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun RouteExperience(origin:String,destination:String,stopsText:String,preference:String,distance:String,advanceKm:Int,busy:Boolean,events:List<TripEventRow>,saveStop:(OfflineStop,()->Unit)->Unit,tripId:String,vehicleId:String,samples:List<TelemetryRow>,readObd:()->Unit,history:()->Unit,sos:()->Unit,record:(String,String,()->Unit)->Unit){
+internal fun RouteExperience(origin:String,destination:String,stopsText:String,preference:String,distance:String,advanceKm:Int,busy:Boolean,events:List<TripEventRow>,saveStop:(OfflineStop,()->Unit)->Unit,tripId:String,vehicleId:String,samples:List<TelemetryRow>,readObd:()->Unit,history:()->Unit,sos:()->Unit,experimental:Boolean=true,record:(String,String,()->Unit)->Unit){
     val context=LocalContext.current
     val roadGateway=LocalRoadEstimateGateway.current
     val facilityGateway=LocalFacilityGateway.current
@@ -44,7 +44,7 @@ internal fun RouteExperience(origin:String,destination:String,stopsText:String,p
     }
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         item{Text("Route and stops",style=MaterialTheme.typography.headlineSmall);Text("Prepare while parked. External navigation is separate from TripGuard.")}
-        item{Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("Route","Stops","Vehicle").forEach{label->FilterChip(selected=section==label,onClick={section=label},label={Text(label)},modifier=Modifier.weight(1f))}}}
+        item{Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){(if(experimental)listOf("Route","Stops","Vehicle") else listOf("Route","Stops")).forEach{label->FilterChip(selected=section==label,onClick={section=label},label={Text(label)},modifier=Modifier.weight(1f))}}}
         if(section=="Route")item{OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text(origin.ifBlank{"Origin unavailable"},style=MaterialTheme.typography.titleMedium)
             stops.forEach{Text("Stop: "+it)}
@@ -56,7 +56,7 @@ internal fun RouteExperience(origin:String,destination:String,stopsText:String,p
             if(stops.size>3)Text("External handoff supports up to three intermediate stops. Your saved plan is retained.")
             Button(onClick={request(GoogleMapHandoff.directions(origin,destination,stops,preference=="Avoid tolls"),"MAP_HANDOFF_REQUESTED","User requested external directions for saved itinerary. Route, navigation and arrival not verified.")},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Open directions in Maps")}
         }}}
-        if(section=="Vehicle")item{JourneyDiagnosticPanel(tripId,vehicleId,events,samples,busy,readObd,history,{request(GoogleMapHandoff.area(RouteFacility.GARAGE,area),"FACILITY_SEARCH_REQUESTED","User requested garage area search from diagnostic review. No facility result verified.")},sos)}
+        if(experimental&&section=="Vehicle")item{JourneyDiagnosticPanel(tripId,vehicleId,events,samples,busy,readObd,history,{request(GoogleMapHandoff.area(RouteFacility.GARAGE,area),"FACILITY_SEARCH_REQUESTED","User requested garage area search from diagnostic review. No facility result verified.")},sos)}
         if(section=="Stops"){
         item{Text("Facilities near a planned area",style=MaterialTheme.typography.titleLarge);Text("Search around a named area, not verified places along the route. Opening hours, distance and availability must be checked in Maps.")}
         item{OutlinedTextField(area,{area=it.take(120)},label={Text("Town or planned stop")},singleLine=true,modifier=Modifier.fillMaxWidth())}

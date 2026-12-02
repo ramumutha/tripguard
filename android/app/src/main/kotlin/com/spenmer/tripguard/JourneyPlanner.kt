@@ -1,6 +1,7 @@
 package com.spenmer.tripguard
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -76,13 +77,15 @@ internal fun JourneyPlanner(vehicles: List<VehicleRow>, defaultVehicleId: String
     }
     if(review && active == null && valid && vehicle != null) AlertDialog(onDismissRequest={review=false},
         title={Text("Review your journey")},
-        text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        text={Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text(origin.trim()+" → "+destination.trim())
             Text(vehicle.name+" • "+terrain)
             if(stops.isNotBlank()) Text("Stops: "+stops)
             if(departure.isNotBlank()) Text("Departure: "+departure)
             if(distance.isNotBlank()) Text("Estimated distance: "+distance+" km")
-            Text("Before departure: vehicle checks, fuel or charging, rest stops, emergency contacts and offline guidance. Review vehicle and passenger insurance separately; no policy or booking is issued here.")
+            Text("Preparation recommendations",style=MaterialTheme.typography.titleMedium)
+            com.spenmer.tripguard.domain.JourneyPreparationRules.advise(distance,terrain,vehicle.kind,vehicle.propulsion,vehicle.insuranceExpiry,vehicle.pucExpiry,vehicle.fitnessExpiry,LocalDate.now()).forEach{Text("• "+it.message)}
+            Text("On-device rules, not a vehicle safety certification. Review coverage separately.",style=MaterialTheme.typography.bodySmall)
             TextButton(onClick={review=false; inspect(vehicle.id)}) { Text("Open vehicle inspection") }
         }},
         confirmButton={TextButton(onClick={review=false; savePlan(PlannedTripRow(planId,origin.trim(),destination.trim(),vehicle.id,vehicle.name,departure,stops.trim(),terrain,distance,preference))},enabled=!busy) { Text("Save planned trip") }},
