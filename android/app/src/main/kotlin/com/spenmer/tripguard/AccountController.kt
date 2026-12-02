@@ -30,7 +30,7 @@ internal class AccountController(private val gateway:AccountGateway?,private val
     fun syncLease():SyncLease?{
         val active=session?:return null
         val owner=profile?.id?:return null
-        if(stage!=AccountStage.VERIFIED||!com.spenmer.tripguard.domain.IdentityTransportPolicy.validSession(active.token,active.expiresAt,clock()))return null
+        if(!com.spenmer.tripguard.domain.OfflineAccountAccessPolicy.allowed(owner,profile?.id,stage==AccountStage.VERIFIED,active.expiresAt,clock())||!com.spenmer.tripguard.domain.IdentityTransportPolicy.validSession(active.token,active.expiresAt,clock()))return null
         return SyncLease(owner,active)
     }
     private fun clear(){

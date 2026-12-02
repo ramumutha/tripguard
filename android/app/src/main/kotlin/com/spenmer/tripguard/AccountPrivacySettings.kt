@@ -41,9 +41,13 @@ internal fun AccountPrivacySettings(controller:AccountController,store:AccountSy
         }
     }
     Text("Account preferences",style=MaterialTheme.typography.titleMedium)
+    val server=LocalAccountSettingsGateway.current
+    if(server!=null)SyncedAccountSettings(controller,lease,server)
+    else {
     WorkspaceChoice("Advance reminder",advance.toString(),listOf("3","5","10")){if(valid()&&prefs.setAdvance(lease.owner,it.toInt()))advance=it.toInt()}
     Row{Switch(ai,{if(valid()&&prefs.setAi(lease.owner,it))ai=it});Text("Request advanced AI support",Modifier.padding(top=12.dp,start=8.dp))}
     Text("Preferences are device-local. No paid entitlement verified.")
+    }
     Text("Account privacy",style=MaterialTheme.typography.titleMedium)
     Text("Export includes current server records, not all revisions or device notes. Local cache removal does not delete the server account.")
     OutlinedButton(enabled=!busy&&!working&&gateway!=null,onClick={

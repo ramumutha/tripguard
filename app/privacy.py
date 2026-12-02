@@ -20,6 +20,11 @@ def privacy_router(identity):
             if len(rows)>10000:raise HTTPException(413,"Account export exceeds synchronous limit")
             items=[{"kind":r["kind"],"id":r["id"],"version":r["version"],"value":json.loads(r["payload"])} for r in rows]
             result={"format_version":1,"profile":profile,"records":items,"scope":"Current account records only; not historical revisions, device-local data or provider records"}
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='account_settings'").fetchone():
+                row=db.execute("SELECT version,advance_km,ai_requested FROM account_settings WHERE account_id=?",(owner,)).fetchone()
+                result["settings"]=dict(row) if row else None
+                if row:result["settings"]["ai_requested"]=bool(row["ai_requested"])
+                result["reminders"]=[dict(r) for r in db.execute("SELECT vehicle_id,version,service_date,insurance_date FROM account_reminders WHERE account_id=?",(owner,))]
             encoded=json.dumps(result,ensure_ascii=False,separators=(",",":")).encode("utf-8")
             if len(encoded)>8*1024*1024:raise HTTPException(413,"Account export exceeds synchronous limit")
             return Response(encoded,media_type="application/json",headers={"Cache-Control":"no-store","Content-Disposition":'attachment; filename="tripguard-account.json"'})
@@ -32,6 +37,9 @@ def privacy_router(identity):
                 db.execute(f"DELETE FROM {table} WHERE account_id=?",(owner,))
             if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='map_quota'").fetchone():
                 db.execute("DELETE FROM map_quota WHERE account_id=?",(owner,))
+            for table in ("account_settings","account_reminders"):
+                if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
+                    db.execute(f"DELETE FROM {table} WHERE account_id=?",(owner,))
             db.execute("DELETE FROM accounts WHERE id=?",(owner,))
         return Response(status_code=204,headers={"Cache-Control":"no-store"})
     return router

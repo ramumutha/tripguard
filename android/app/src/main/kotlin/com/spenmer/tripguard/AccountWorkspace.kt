@@ -126,7 +126,10 @@ internal fun AccountWorkspace(controller:AccountController,gateway:SyncGateway){
         vehicleRows.forEach{row->
             OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){
                 Text(row.optString("name"));Text(row.optString("registration"));Text(row.optString("category")+" · "+row.optString("fuel"))
-                if(AccountSyncPolicy.validId(row.optString("id")))AccountServiceReminder(lease.owner,row.optString("id"))
+                if(AccountSyncPolicy.validId(row.optString("id"))){
+                    val settings=LocalAccountSettingsGateway.current
+                    if(settings==null)AccountServiceReminder(lease.owner,row.optString("id")) else SyncedVehicleReminders(controller,lease,row.optString("id"),settings)
+                }
                 TextButton(onClick={editingVehicle=row.toString();name=row.optString("name");registration=row.optString("registration");make=row.optString("make");model=row.optString("model");category=row.optString("category","OTHER");fuel=row.optString("fuel","OTHER")},enabled=!busy&&!blocked(row)){Text("Edit vehicle")}
                 TextButton(onClick={confirm=Pair("Queue removal of this vehicle?"){mutate(SyncKind.VEHICLE,row,"DELETE",JSONObject())}},enabled=!busy&&!blocked(row)){Text("Remove vehicle")}
             }}

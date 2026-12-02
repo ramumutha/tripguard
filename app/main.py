@@ -12,6 +12,7 @@ from app.identity import IdentityStore, identity_router
 from app.providers import configured_verifier
 from app.records import records_router
 from app.privacy import privacy_router
+from app.account_settings import settings_router
 from app.maps import maps_router
 from app.map_upstream import configured_map_upstream
 from fastapi.staticfiles import StaticFiles
@@ -43,6 +44,7 @@ identity_store=IdentityStore(Path(os.getenv("TRIPGUARD_IDENTITY_DB","data/identi
 app.include_router(identity_router(identity_store,configured_verifier()))
 app.include_router(records_router(identity_store))
 app.include_router(privacy_router(identity_store))
+app.include_router(settings_router(identity_store))
 map_upstream=configured_map_upstream()
 app.include_router(maps_router(identity_store,map_upstream.route if map_upstream else None,map_upstream.facilities if map_upstream else None))
 

@@ -150,6 +150,8 @@ class AccountRecords:
             rows=db.execute("SELECT payload FROM owned_records WHERE account_id=? AND kind='trip' AND deleted=0",(owner,))
             if any(json.loads(row[0])["vehicle_id"]==rid for row in rows):
                 raise HTTPException(409,"Vehicle referenced by trip")
+        if kind=="vehicle" and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='account_reminders'").fetchone():
+            db.execute("DELETE FROM account_reminders WHERE account_id=? AND vehicle_id=?",(owner,rid))
         return self.save(db,owner,kind,rid,expected+1,{},True)
     def changes(self,db,owner,after,limit):
         rows=db.execute("SELECT * FROM owned_changes WHERE account_id=? AND seq>? ORDER BY seq LIMIT ?",(owner,after,limit+1)).fetchall()

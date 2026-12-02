@@ -10,6 +10,7 @@ import org.json.JSONObject
 // Separate private database: never imports, modifies or opens legacy preview records.
 // Caller must provide a currently verified account; no bearer token is persisted.
 internal class AccountSyncStore(context:Context,databaseName:String="verified-account-sync.db"):SQLiteOpenHelper(context,databaseName,null,2){
+    override fun onConfigure(db:SQLiteDatabase){super.onConfigure(db);db.execSQL("PRAGMA secure_delete=ON")}
     override fun onCreate(db:SQLiteDatabase){
         db.execSQL("CREATE TABLE cursor_state(owner TEXT PRIMARY KEY,cursor INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE cache(owner TEXT NOT NULL,kind TEXT NOT NULL,id TEXT NOT NULL,version INTEGER NOT NULL,deleted INTEGER NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(owner,kind,id))")
