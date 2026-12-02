@@ -109,7 +109,7 @@ class TripGuardViewModel(application: Application) : AndroidViewModel(applicatio
     fun saveContact(row: TrustedContactRow, after: () -> Unit) = change(after) { dao.saveContact(row) }
     fun removeContact(id: String, after: () -> Unit) = change(after) { dao.deleteContact(id) }
     internal suspend fun exportLocal():String=LocalDataExport.snapshot(getApplication<Application>(),LocalDatabase.get(getApplication<Application>()))
-    fun clearPreview(after: () -> Unit) = change(after) { dao.clearAll() }
+    fun clearPreview(after: () -> Unit) = change(after) { dao.clearInactiveLocalRecords() }
 }
 enum class Page(val title: String) { FEATURES("Feature catalogue"), FEATURE("Feature preview"), RC_CAPTURE("RC capture"), VISUAL_CAPTURE("Visual capture"), CONTACTS("Trusted contacts"), PREPARE("Journey preparedness"), REST_STOP("Rest-stop check"), WELCOME("Welcome"), CAPABILITIES("Vehicle capabilities"), PRIVACY("Privacy and local data"), HOME("Home"), GARAGE("Vehicles"), ADD("Vehicle profile"),
     INSPECTION("Safety inspection"), HISTORY("Inspection history"), JOURNEY("Journey"),

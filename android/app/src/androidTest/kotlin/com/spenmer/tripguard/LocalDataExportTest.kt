@@ -6,9 +6,10 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 class LocalDataExportTest{
-    @Test fun exportEmptyAndPopulatedRecords()=runBlocking{
+    @Test fun exportEmptyAndPopulatedRecords(){ runBlocking<Unit>{
         val ctx=InstrumentationRegistry.getInstrumentation().targetContext
-        Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build().use{db->
+        val db=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+        try{
             val empty=JSONObject(LocalDataExport.snapshot(ctx,db,1000))
             assertEquals(1,empty.getInt("format_version"))
             assertEquals(0,empty.getJSONObject("records").getJSONArray("vehicles").length())
@@ -21,6 +22,6 @@ class LocalDataExportTest{
             assertFalse(populated.has("access_token"))
             db.dao().clearAll()
             assertEquals(0,JSONObject(LocalDataExport.snapshot(ctx,db)).getJSONObject("records").getJSONArray("vehicles").length())
-        }
-    }
+        }finally{db.close()}
+    } }
 }

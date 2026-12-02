@@ -176,6 +176,10 @@ abstract class LocalDao {
     }
     @Query("DELETE FROM vehicles") protected abstract suspend fun clearVehicles()
     @Query("DELETE FROM inspections") protected abstract suspend fun clearInspections()
+    @Transaction open suspend fun clearInactiveLocalRecords() {
+        check(activeJourney()==null){"End the active trip before clearing local records"}
+        clearAll()
+    }
     @Transaction open suspend fun clearAll() {
         clearVehicles()
         clearInspections()

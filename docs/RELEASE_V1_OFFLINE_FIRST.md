@@ -39,3 +39,6 @@ R01: local onboarding and persistent acknowledgement implemented for non-debug b
 
 ## R1–R3 regression receipt and R4–R6 candidate
 891997e qualified 387/387 (debug fixtures, no production acceptance). R11: logical bounded export and active-trip clear guard implemented; storage encryption and retention remain open. R07: scheduler improvements authored; device delivery/reboot pending. R08/R09: existing external maps/SOS preserved, connected route panel hidden in public mode; physical GPS/dialer qualification pending. Target 392 cumulative; no new tests executed yet. Next R8 non-debug acceptance build and R9 manual release qualification, plus outstanding R4/R6 gates.
+
+## R4–R6 first receipt / R8–R9 candidate
+Export test compilation defect corrected; regression pending (393 target). Transactional active-trip erase guard added. Non-debug acceptance variant is isolated from debug data and signed with test key only. Manual cases: docs/V1_MANUAL_ACCEPTANCE.md (20, NOT RUN). Full local database encryption and retention remain open; release build/signing/store compliance and device acceptance not qualified.

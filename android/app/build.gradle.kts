@@ -18,6 +18,16 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    buildTypes {
+        create("acceptance") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".acceptance"
+            versionNameSuffix = "-acceptance"
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
+    }
     buildFeatures { compose = true }
 }
 java { toolchain { languageVersion.set(JavaLanguageVersion.of(25)) } }
