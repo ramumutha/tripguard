@@ -318,4 +318,4 @@ Fresh identity challenge and grant endpoints: 120-second one-use challenge, acco
 Operator receipt f12d109: 183 domain +80 instrumentation +113 backend=376/376 PASS. Backend 186.007s; build/lint/install/runtime PASS, cold 6125ms, Room V7 unchanged, no wipe, 12/12 C6b5-Visual-20261202-174101.zip. Visual acceptance pending, live auth NOT_CONFIGURED.
 
 ## V1 offline-first release direction
-Canonical scope: docs/RELEASE_V1_OFFLINE_FIRST.md. Connected branch frozen at f12d109; independent release work on release/v1-offline-first. No public release authorization implied.
+Canonical scope: docs/RELEASE_V1_OFFLINE_FIRST.md. Connected baseline preserved in history at f12d109; independent release work continues on feat/core-completion, the sole active development branch. The temporary release/v1-offline-first branch is superseded; do not develop on it. No public release authorization implied.
