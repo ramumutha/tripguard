@@ -355,3 +355,6 @@ Implemented typed transactional copying of all eight V7 tables, sqlite_sequence 
 
 ## DB-B build receipt — 2026-12-03
 Operator receipt aab7931: environment PASS, assembleDebug/assembleDebugAndroidTest/lintDebug PASS (7m09s, 19 executed /61 up-to-date). Main APK install PASS; instrumentation APK install failed: Package Manager broken pipe (32). No migration tests executed; 398 prior cumulative preserved, target 401. Do not rebuild. Recover existing emulator/ADB and reuse APKs; production cutover remains disabled. No source migration changes or wipe.
+
+## DB-B attachment blocker — 2026-12-03
+Operator recovery receipt: Android services PASS, non-streaming test APK install PASS, runner registered; target process failed to attach, instrumentation code 0, zero migration tests executed. Existing aab7931 build remains valid; 398 cumulative preserved. Added scripts/Recover-V1DbMigrationAttach.ps1: capture diagnostics before/after a guest reboot, check existing app process and run the focused 3 tests once; no Gradle probe/build, reinstall, wipe or additional AVD. If attachment persists, inspect exit-info, event/crash/system logs, storage and memory rather than repeat blind retries. Root cause unknown. Production cutover disabled pending qualification.
