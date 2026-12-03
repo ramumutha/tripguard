@@ -18,11 +18,27 @@ import androidx.compose.ui.unit.dp
 
 data class ConsumerProfile(val name:String="",val phone:String="",val email:String="",val defaultVehicleId:String="",val advanceKm:Int=5,val aiRequested:Boolean=false)
 
-internal class ConsumerPreferences(context:Context) {
-    private val store=context.getSharedPreferences("tripguard-consumer-preview",Context.MODE_PRIVATE)
-    fun read()=ConsumerProfile(store.getString("name","").orEmpty(),store.getString("phone","").orEmpty(),store.getString("email","").orEmpty(),store.getString("defaultVehicle","").orEmpty(),store.getInt("advanceKm",5),store.getBoolean("aiRequested",false))
-    fun write(p:ConsumerProfile) { store.edit().putString("name",p.name).putString("phone",p.phone).putString("email",p.email).putString("defaultVehicle",p.defaultVehicleId).putInt("advanceKm",p.advanceKm).putBoolean("aiRequested",p.aiRequested).apply() }
-    fun clear() {store.edit().clear().apply()}
+internal class ConsumerPreferences(context:Context,private val storageName:String="tripguard-consumer-preview") {
+    private val store=context.getSharedPreferences(storageName,Context.MODE_PRIVATE)
+    private val cipher=AccountPayloadCipher("tripguard.local.profile.v1")
+    private val scope="local-profile:"+storageName+":v1"
+    fun read():ConsumerProfile=synchronized(lock){
+        val payload=store.getString("protected_profile",null)
+        if(payload!=null){
+            val json=org.json.JSONObject(cipher.open(payload,scope))
+            return@synchronized ConsumerProfile(json.getString("name"),json.getString("phone"),json.getString("email"),json.getString("defaultVehicle"),json.getInt("advanceKm"),json.getBoolean("aiRequested"))
+        }
+        val legacy=ConsumerProfile(store.getString("name","").orEmpty(),store.getString("phone","").orEmpty(),store.getString("email","").orEmpty(),store.getString("defaultVehicle","").orEmpty(),store.getInt("advanceKm",5),store.getBoolean("aiRequested",false))
+        if(store.all.isNotEmpty())write(legacy)
+        legacy
+    }
+    fun write(p:ConsumerProfile):Unit=synchronized(lock){
+        val json=org.json.JSONObject().put("name",p.name).put("phone",p.phone).put("email",p.email).put("defaultVehicle",p.defaultVehicleId).put("advanceKm",p.advanceKm).put("aiRequested",p.aiRequested)
+        val sealed=cipher.seal(json.toString(),scope)
+        check(store.edit().clear().putString("protected_profile",sealed).commit()){"Local profile could not be saved"}
+    }
+    fun clear():Unit=synchronized(lock){check(store.edit().clear().commit()){"Local profile could not be cleared"}}
+    companion object{private val lock=Any()}
 }
 
 @Composable
@@ -91,7 +107,7 @@ internal fun ConsumerProfileScreen(profile:ConsumerProfile,navigate:(Page)->Unit
         item {WhitePanel{Text(profile.name.ifBlank{"My profile"},style=MaterialTheme.typography.headlineSmall);Text(if(experimental)"Local development profile · Not a verified account" else "On-device profile · No cloud account");Text("Contact details and preferences are stored on this device.",style=MaterialTheme.typography.bodySmall);TextButton(onClick={navigate(Page.PERSONAL)}){Text("Edit personal and contact details")}}}
         item {WhitePanel{Text("My information",style=MaterialTheme.typography.titleMedium);ProfileLink("My registered vehicles"){navigate(Page.GARAGE)};ProfileLink("Manage trusted contacts"){navigate(Page.CONTACTS)};Text("Vehicle records and trusted contacts are managed separately.",style=MaterialTheme.typography.bodySmall)}}
         item {WhitePanel{Text("Preferences",style=MaterialTheme.typography.titleMedium);ProfileLink("Application settings"){navigate(Page.PREFERENCES)};if(experimental)ProfileLink("Subscription and feature activation"){navigate(Page.SUBSCRIPTION)}}}
-        item {WhitePanel{Text("Privacy and data",style=MaterialTheme.typography.titleMedium);ProfileLink("Manage local data"){navigate(Page.PRIVACY)};Text("History retention controls pending.",style=MaterialTheme.typography.bodySmall)}}
+        item {WhitePanel{Text("Privacy and data",style=MaterialTheme.typography.titleMedium);ProfileLink("Manage local data"){navigate(Page.PRIVACY)};Text("Export or remove completed journey history and local records.",style=MaterialTheme.typography.bodySmall)}}
         if(experimental)item {WhitePanel{ProfileLink("Explore future features"){navigate(Page.FEATURES)};ProfileLink("View capabilities"){navigate(Page.CAPABILITIES)};ProfileLink("Exit local preview",exit)}}
     }
 }

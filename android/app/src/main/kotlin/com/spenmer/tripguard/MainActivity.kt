@@ -109,7 +109,36 @@ class TripGuardViewModel(application: Application) : AndroidViewModel(applicatio
     fun saveContact(row: TrustedContactRow, after: () -> Unit) = change(after) { dao.saveContact(row) }
     fun removeContact(id: String, after: () -> Unit) = change(after) { dao.deleteContact(id) }
     internal suspend fun exportLocal():String=LocalDataExport.snapshot(getApplication<Application>(),LocalDatabase.get(getApplication<Application>()))
-    fun clearPreview(after: () -> Unit) = change(after) { dao.clearInactiveLocalRecords() }
+    var localProfile by mutableStateOf(ConsumerProfile()); private set
+    var profileReady by mutableStateOf(false); private set
+    private var profileLoading=false
+    private val localPrefs=ConsumerPreferences(application)
+    fun loadLocalProfile(){
+        if(profileReady||profileLoading)return
+        profileLoading=true
+        viewModelScope.launch{
+            try{localProfile=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){localPrefs.read()};profileReady=true}
+            catch(e:CancellationException){throw e}catch(_:Exception){failure="Local profile unavailable. Existing records have not been overwritten."}
+            finally{profileLoading=false}
+        }
+    }
+    fun saveLocalProfile(value:ConsumerProfile,after:()->Unit={})=change(after){
+        check(profileReady)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){localPrefs.write(value)}
+        localProfile=value
+    }
+    fun clearCompletedHistory(after:()->Unit)=change(after){dao.clearCompletedHistory()}
+    fun clearPreview(after: () -> Unit) = change(after) {
+        dao.clearInactiveLocalRecords()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
+            localPrefs.clear()
+            PreviewServiceDates(getApplication<Application>()).clear()
+            PreviewRenewalScheduler(getApplication<Application>()).clear()
+            check(LocalOnboarding(getApplication<Application>()).reset())
+        }
+        localProfile=ConsumerProfile()
+        profileReady=true
+    }
 }
 enum class Page(val title: String) { FEATURES("Feature catalogue"), FEATURE("Feature preview"), RC_CAPTURE("RC capture"), VISUAL_CAPTURE("Visual capture"), CONTACTS("Trusted contacts"), PREPARE("Journey preparedness"), REST_STOP("Rest-stop check"), WELCOME("Welcome"), CAPABILITIES("Vehicle capabilities"), PRIVACY("Privacy and local data"), HOME("Home"), GARAGE("Vehicles"), ADD("Vehicle profile"),
     INSPECTION("Safety inspection"), HISTORY("Inspection history"), JOURNEY("Journey"),
@@ -135,7 +164,7 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
         @Suppress("UNCHECKED_CAST")
         override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T = AccountController(null) as T
     } })
-    LaunchedEffect(account) { while(true){ account.recheck(); kotlinx.coroutines.delay(1000) } }
+    LaunchedEffect(account,account.stage) { while(account.stage!=AccountStage.SIGNED_OUT){ account.recheck(); kotlinx.coroutines.delay(1000) } }
     val onboarding=remember(context){LocalOnboarding(context)}
     var localAccepted by remember{mutableStateOf(onboarding.accepted())}
     val publicLocal=!debug && com.spenmer.tripguard.domain.OfflineReleasePolicy.localAllowed(localAccepted,account.stage)
@@ -144,9 +173,9 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
     val experimental=com.spenmer.tripguard.domain.OfflineReleasePolicy.experimentalAllowed(debug)
     val unavailable= setOf(Page.FEATURES,Page.FEATURE,Page.SUBSCRIPTION,Page.CAPABILITIES,Page.OBD,Page.RC_CAPTURE,Page.VISUAL_CAPTURE)
     LaunchedEffect(page,experimental){if(!experimental&&page in unavailable)page=Page.HOME}
-    val prefs = remember { ConsumerPreferences(context) }
-    var profile by remember { mutableStateOf(prefs.read()) }
-    val updateProfile: (ConsumerProfile) -> Unit = { prefs.write(it); profile = it }
+    LaunchedEffect(previewAccess){if(previewAccess)vm.loadLocalProfile()}
+    val profile=vm.localProfile
+    val updateProfile: (ConsumerProfile) -> Unit = { vm.saveLocalProfile(it) }
     val defaultVehicle = vm.vehicleRows.firstOrNull { it.id == profile.defaultVehicleId }
     val openFeature: (Feature) -> Unit = { feature = it; page = Page.FEATURE }
     val navigate: (Page) -> Unit = { page = it }
@@ -174,7 +203,7 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
                     VerifiedAccountPanel(account)
                 } else if(page!=Page.RESCUE && !previewAccess){
                     if(debug)LoginPreview { localPreview=true;page=Page.HOME } else LocalWelcome { if(onboarding.accept()){localAccepted=true;page=Page.HOME;true}else false }
-                } else if (page != Page.RESCUE && page != Page.WELCOME && !vm.ready) {
+                } else if (page != Page.RESCUE && page != Page.WELCOME && (!vm.ready||!vm.profileReady)) {
                     Column(Modifier.padding(16.dp)) { Text("Local storage is loading or unavailable."); if (vm.failure != null) Text("Restart the app to retry.") }
                 } else if(!experimental&&page in unavailable){Text("Not available in this release.")} else when(page) {
                     Page.HOME -> ConsumerHome(profile, defaultVehicle, vm.journey, vm.completedJourneys, navigate, { selectedId = defaultVehicle?.id; inspectionTrip = ""; inspectionPhase = "VEHICLE"; page = Page.INSPECTION }, vm.plans,{planId=UUID.randomUUID().toString();page=Page.PLAN},{evidenceTrip=it;page=Page.ROUTE})
@@ -210,12 +239,12 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
                     Page.CONTACTS -> TrustedContacts(vm.contacts, vm.busy, vm::saveContact, vm::removeContact)
                     Page.RESCUE -> Rescue(if (previewAccess) ({ page = Page.CONTACTS }) else null)
                     Page.SETTINGS -> ConsumerProfileScreen(profile, navigate, { localPreview = false; selectedId = null; editingId = null; page = Page.WELCOME },experimental)
-                    Page.PERSONAL -> PersonalDetails(profile,experimental) { updateProfile(it); page = Page.SETTINGS }
+                    Page.PERSONAL -> PersonalDetails(profile,experimental) { vm.saveLocalProfile(it){page=Page.SETTINGS} }
                     Page.PREFERENCES -> ConsumerSettings(profile, vm.vehicleRows, updateProfile)
                     Page.EXPLORE -> ConsumerExplore({ page = Page.FEATURES }, { page=Page.SHOP },experimental)
                     Page.WELCOME -> if(debug)LoginPreview { localPreview=true;page=Page.HOME } else LocalWelcome { if(onboarding.accept()){localAccepted=true;page=Page.HOME;true}else false }
                     Page.CAPABILITIES -> Capabilities()
-                    Page.PRIVACY -> Privacy(vm.busy,vm::exportLocal,vm.journey!=null) { vm.clearPreview { PreviewServiceDates(context).clear(); PreviewRenewalScheduler(context).clear(); prefs.clear(); profile = ConsumerProfile(); selectedId = null; editingId = null; if(!debug){onboarding.reset();localAccepted=false;page=Page.WELCOME}else page=Page.HOME } }
+                    Page.PRIVACY -> Privacy(vm.busy,vm::exportLocal,vm.journey!=null,vm.completedJourneys.size,{after->vm.clearCompletedHistory(after)}) { vm.clearPreview { selectedId = null; editingId = null; if(!debug){localAccepted=false;page=Page.WELCOME}else page=Page.HOME } }
                 }
             }
         }
@@ -382,8 +411,9 @@ private fun Capabilities() = Body {
     item { Text("Vehicle-specific checks depend on equipment fitted. Follow the manufacturer's manual; unknown checks cannot establish safety.") }
 }
 @Composable
-private fun Privacy(busy:Boolean,export:suspend ()->String,activeTrip:Boolean,clear: () -> Unit) {
+private fun Privacy(busy:Boolean,export:suspend ()->String,activeTrip:Boolean,completedCount:Int,clearHistory:(()->Unit)->Unit,clear: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
+    var confirmHistory by remember { mutableStateOf(false) }
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     var exporting by remember{mutableStateOf(false)}
@@ -413,9 +443,12 @@ private fun Privacy(busy:Boolean,export:suspend ()->String,activeTrip:Boolean,cl
             }
         },modifier=Modifier.fillMaxWidth()){Text("Export local records")} }
         if(message.isNotBlank())item{Text(message)}
+        item{Text("Completed journey retention",style=MaterialTheme.typography.titleMedium);Text("Remove completed trips and their linked evidence when no longer needed. Export first if you want a copy. Planned trips, vehicle profiles and independent vehicle inspections remain.")}
+        item{OutlinedButton(enabled=!busy&&!exporting&&!activeTrip&&completedCount>0,onClick={confirmHistory=true},modifier=Modifier.fillMaxWidth()){Text("Delete completed trip history ("+completedCount+")")}}
         if(activeTrip)item{Text("End the active trip before clearing records.")}
         item { OutlinedButton(enabled=!busy&&!exporting&&!activeTrip,onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) { Text("Clear all local data") } }
     }
+    if(confirmHistory)AlertDialog(onDismissRequest={confirmHistory=false},title={Text("Delete completed trip history?")},text={Text("Completed trips and their linked inspection records, notes and diagnostic evidence will be removed. This cannot be undone. Exported copies are unaffected.")},confirmButton={TextButton(enabled=!activeTrip&&!busy&&!exporting,onClick={confirmHistory=false;clearHistory{message="Completed trip history removed."}}){Text("Delete history")}},dismissButton={TextButton(onClick={confirmHistory=false}){Text("Cancel")}})
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },
         title = { Text("Clear local records?") },
         text = { Text("All vehicle profiles, observations, journeys and trusted contacts will be removed. This cannot be undone.") },

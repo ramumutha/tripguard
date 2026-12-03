@@ -176,6 +176,19 @@ abstract class LocalDao {
     }
     @Query("DELETE FROM vehicles") protected abstract suspend fun clearVehicles()
     @Query("DELETE FROM inspections") protected abstract suspend fun clearInspections()
+    @Query("DELETE FROM inspections WHERE tripId != '' AND tripId IN (SELECT tripId FROM completed_journeys WHERE tripId != '') AND tripId NOT IN (SELECT id FROM planned_trips)")
+    protected abstract suspend fun clearCompletedInspections()
+    @Query("DELETE FROM trip_events WHERE tripId != '' AND tripId IN (SELECT tripId FROM completed_journeys WHERE tripId != '') AND tripId NOT IN (SELECT id FROM planned_trips)")
+    protected abstract suspend fun clearCompletedEvents()
+    @Query("DELETE FROM telemetry_samples WHERE tripId != '' AND tripId IN (SELECT tripId FROM completed_journeys WHERE tripId != '') AND tripId NOT IN (SELECT id FROM planned_trips)")
+    protected abstract suspend fun clearCompletedTelemetry()
+    @Transaction open suspend fun clearCompletedHistory(){
+        check(activeJourney()==null){"End the active trip first"}
+        clearCompletedInspections()
+        clearCompletedEvents()
+        clearCompletedTelemetry()
+        clearCompletedJourneys()
+    }
     @Transaction open suspend fun clearInactiveLocalRecords() {
         check(activeJourney()==null){"End the active trip before clearing local records"}
         clearAll()

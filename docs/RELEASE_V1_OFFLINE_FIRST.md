@@ -42,3 +42,6 @@ R01: local onboarding and persistent acknowledgement implemented for non-debug b
 
 ## R4–R6 first receipt / R8–R9 candidate
 Export test compilation defect corrected; regression pending (393 target). Transactional active-trip erase guard added. Non-debug acceptance variant is isolated from debug data and signed with test key only. Manual cases: docs/V1_MANUAL_ACCEPTANCE.md (20, NOT RUN). Full local database encryption and retention remain open; release build/signing/store compliance and device acceptance not qualified.
+
+## Acceptance receipt and security candidate — 2026-12-03
+cfea8ea 393/393 PASS, non-debug acceptance build/lint/install/launch PASS, unsigned AAB generated; manual cases not executed. R11 candidate: encrypted local profile migration, explicit completed trip history deletion, asynchronous profile I/O; 396 target, not run. Full database encryption remains open; no automatic expiry. Startup script measures five cold launches; compare real device, no speed claim from emulator. Public release remains blocked pending qualification.

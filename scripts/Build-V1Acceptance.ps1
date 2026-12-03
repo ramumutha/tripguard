@@ -1,4 +1,4 @@
-param([switch]$Install)
+param([switch]$Install,[ValidateRange(1,10)][int]$StartupSamples=5)
 $ErrorActionPreference='Stop'
 $Repo=Split-Path -Parent $PSScriptRoot
 Set-Location $Repo
@@ -37,6 +37,23 @@ if($Install){
     Write-Host $launch
     if($LASTEXITCODE -ne 0 -or $launch -notmatch '(?m)^Status:\s*ok\s*$'){throw 'Acceptance launch failed'}
     Write-Host 'ACCEPTANCE_INSTALL_AND_LAUNCH=PASS'
+    $samples=@()
+    for($i=1;$i -le $StartupSamples;$i++){
+        & $TGAdb -s $device shell am force-stop com.spenmer.tripguard.acceptance
+        if($LASTEXITCODE -ne 0){throw 'Force-stop failed'}
+        Start-Sleep -Seconds 2
+        $result=(& $TGAdb -s $device shell am start -W -n com.spenmer.tripguard.acceptance/com.spenmer.tripguard.MainActivity | Out-String)
+        if($LASTEXITCODE -ne 0 -or $result -notmatch '(?m)^Status:\s*ok\s*$' -or $result -notmatch '(?m)^TotalTime:\s*(\d+)\s*$'){throw 'Startup sample unavailable'}
+        $ms=[int]$Matches[1]
+        $samples+=$ms
+        Write-Host "ACCEPTANCE_COLD_SAMPLE_${i}_MS=$ms"
+    }
+    $ordered=@($samples|Sort-Object)
+    $median=if($ordered.Count%2 -eq 1){$ordered[[int][Math]::Floor($ordered.Count/2)]}else{($ordered[$ordered.Count/2-1]+$ordered[$ordered.Count/2])/2}
+    Write-Host "ACCEPTANCE_COLD_MEDIAN_MS=$median"
+    Write-Host "ACCEPTANCE_COLD_MAX_MS=$($ordered[-1])"
+    [pscustomobject]@{Source=(git rev-parse HEAD).Trim();Device=$device;SamplesMs=$samples;MedianMs=$median;MaximumMs=$ordered[-1];Scope='am start -W, not fully drawn'} | ConvertTo-Json | Set-Content (Join-Path $Evidence "V1Startup-$Stamp.json")
+    Write-Host 'STARTUP_PERFORMANCE=MEASURED_NOT_QUALIFIED'
 }
 Write-Host 'MANUAL_ACCEPTANCE=PENDING'
 Write-Host 'DATA_WIPE=NO'
