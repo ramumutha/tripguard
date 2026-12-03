@@ -10,7 +10,7 @@ No purchases, paid services, cloud commitments or hardware procurement before ow
 | A06 | Renewal reminders | Implemented; permission/reboot delivery |
 | A07 | Profile encryption/privacy | Prior 396 baseline PASS; export/erase manual acceptance |
 | A08 | SQLCipher engine | Focused 2/2 PASS at 172d568 |
-| A09 | DB migration/cutover | Pending; all-table values, counts, integrity, restart, interruption |
+| A09 | DB migration/cutover | Isolated migration copier authored; 3 fixture tests pending; production cutover pending |
 | A10 | Storage security | Pending; legacy cleanup, reminder cache, failure paths, backup exclusions |
 | A11 | Performance | Partial; cold/warm startup, workspace-ready, memory/query/save measurements |
 | A12 | UX review | Pending; premium trip-first indigo/white, no misleading previews |

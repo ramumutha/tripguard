@@ -54,3 +54,6 @@ Existing acceptance APK startup 5/5 PASS, median 3770ms max 9122ms; no repeat ti
 
 ## DB-A focused receipt and pre-commercial closure
 172d568 SQLCipher fixture 2/2 PASS after ADB recovery; 398 cumulative across receipts, not a consolidated latest run. DB migration/cutover still pending. See docs/PRE_COMMERCIAL_CLOSURE.md for owner-directed no-cost gates and commercial dependency register; docs/CONTINUATION.md for restart-safe handover. No release or purchasing authorization.
+
+## DB-B migration fixture candidate — 2026-12-03
+Implemented typed transactional copying of all eight V7 tables, sqlite_sequence preservation, integrity/foreign-key checks, row-by-row verification and reopen verification. Three instrumentation fixtures authored: all eight populated tables, interrupted copy rollback/retry, and refusal of nonempty destination. No real database touched; production cutover still disabled. Source must be quiescent and exclusively owned. Target 401 cumulative after 3 new tests pass; not run. Focused script Validate-V1DbMigration.ps1; preserve prior 398 receipts. Next qualify fixtures then implement background provider, durable cutover and legacy cleanup. No purchase, schema change, CI or main merge.
