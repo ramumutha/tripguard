@@ -27,6 +27,9 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.spenmer.tripguard.domain.*
@@ -44,7 +47,8 @@ class MainActivity : ComponentActivity() {
 private data class LocalSnapshot(val vehicles: List<VehicleRow>, val history: List<InspectionPreview>, val journey: JourneyRow?, val contacts: List<TrustedContactRow>, val completed: List<CompletedJourneyRow>)
 data class InspectionPreview(val vehicle: String, val finding: Finding, val completed: Int, val total: Int, val vehicleId: String = "", val tripId: String = "", val phase: String = "", val recordedAt: Long = 0)
 class TripGuardViewModel(application: Application) : AndroidViewModel(application) {
-    private val dao = LocalDatabase.get(application).dao()
+    private lateinit var dao: LocalDao
+    internal var workspaceStarted = false; private set
     var vehicleRows by mutableStateOf(emptyList<VehicleRow>()); private set
     var vehicles by mutableStateOf(emptyList<Vehicle>()); private set
     var history by mutableStateOf(emptyList<InspectionPreview>()); private set
@@ -55,14 +59,22 @@ class TripGuardViewModel(application: Application) : AndroidViewModel(applicatio
     var ready by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
     var failure by mutableStateOf<String?>(null); private set
-    init {
-        viewModelScope.launch { try { dao.plannedTrips().collect { plans = it } } catch (e: CancellationException) { throw e } catch (_: Exception) { failure = "Planned trips unavailable." } }
+    // Do not initialize Room or collect history on welcome/SOS-only startup.
+    fun startWorkspace() {
+        if (workspaceStarted) return
+        workspaceStarted = true
         viewModelScope.launch {
             try {
-                combine(dao.vehicles(), dao.inspections(), dao.journey(), dao.contacts(), dao.completedJourneys()) { v, h, j, contacts, completed ->
+                dao = withContext(Dispatchers.IO) { LocalDatabase.get(getApplication<Application>()).dao() }
+                val records = combine(dao.vehicles(), dao.inspections(), dao.journey(), dao.contacts(), dao.completedJourneys()) { v, h, j, contacts, completed ->
                     LocalSnapshot(v, h.map { InspectionPreview(it.vehicle, Finding.valueOf(it.finding), it.completed, it.total, it.vehicleId, it.tripId, it.phase, it.recordedAt) }, j, contacts, completed)
-                }.collect { snapshot ->
-                    vehicleRows = snapshot.vehicles; vehicles = snapshot.vehicles.map { it.domain() }; history = snapshot.history; journey = snapshot.journey; contacts = snapshot.contacts; completedJourneys = snapshot.completed; ready = true
+                }
+                combine(records, dao.plannedTrips()) { snapshot, planned ->
+                    Triple(snapshot, planned, snapshot.vehicles.map { it.domain() })
+                }.flowOn(Dispatchers.Default).collect { (snapshot, planned, domainVehicles) ->
+                    vehicleRows = snapshot.vehicles; vehicles = domainVehicles; history = snapshot.history
+                    journey = snapshot.journey; contacts = snapshot.contacts; completedJourneys = snapshot.completed
+                    plans = planned; ready = true
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { ready = false; failure = "Local records unavailable. Restart the app to retry." }
@@ -112,7 +124,7 @@ class TripGuardViewModel(application: Application) : AndroidViewModel(applicatio
     var localProfile by mutableStateOf(ConsumerProfile()); private set
     var profileReady by mutableStateOf(false); private set
     private var profileLoading=false
-    private val localPrefs=ConsumerPreferences(application)
+    private val localPrefs by lazy { ConsumerPreferences(getApplication<Application>()) }
     fun loadLocalProfile(){
         if(profileReady||profileLoading)return
         profileLoading=true
@@ -173,7 +185,7 @@ fun TripGuard(vm: TripGuardViewModel = viewModel()) {
     val experimental=com.spenmer.tripguard.domain.OfflineReleasePolicy.experimentalAllowed(debug)
     val unavailable= setOf(Page.FEATURES,Page.FEATURE,Page.SUBSCRIPTION,Page.CAPABILITIES,Page.OBD,Page.RC_CAPTURE,Page.VISUAL_CAPTURE)
     LaunchedEffect(page,experimental){if(!experimental&&page in unavailable)page=Page.HOME}
-    LaunchedEffect(previewAccess){if(previewAccess)vm.loadLocalProfile()}
+    LaunchedEffect(previewAccess){if(previewAccess){vm.startWorkspace();vm.loadLocalProfile()}}
     val profile=vm.localProfile
     val updateProfile: (ConsumerProfile) -> Unit = { vm.saveLocalProfile(it) }
     val defaultVehicle = vm.vehicleRows.firstOrNull { it.id == profile.defaultVehicleId }

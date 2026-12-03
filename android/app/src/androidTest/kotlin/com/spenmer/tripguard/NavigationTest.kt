@@ -28,6 +28,27 @@ class NavigationTest {
         rule.onNodeWithText("Mobile OTP").assertExists()
         rule.onNodeWithText("OK").performClick()
     }
+    @Test fun workspaceDeferredUntilLocalAccess() {
+        rule.runOnIdle {
+            val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[TripGuardViewModel::class.java]
+            org.junit.Assert.assertFalse(vm.workspaceStarted)
+        }
+        rule.onNodeWithText("SOS").performClick()
+        rule.onNodeWithText("Open 112 dialer").assertExists()
+        rule.runOnIdle {
+            val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[TripGuardViewModel::class.java]
+            org.junit.Assert.assertFalse(vm.workspaceStarted)
+            rule.activity.onBackPressedDispatcher.onBackPressed()
+        }
+        enterLocalMode()
+        rule.waitUntil(15000) {
+            rule.onAllNodesWithText("Vehicles").fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.runOnIdle {
+            val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[TripGuardViewModel::class.java]
+            org.junit.Assert.assertTrue(vm.workspaceStarted)
+        }
+    }
     @Test fun rescueAccessibleWithoutVehicle() {
         rule.onNodeWithText("SOS").performClick()
         rule.onNodeWithText("Open 112 dialer").assertExists()
