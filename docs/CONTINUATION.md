@@ -25,3 +25,6 @@ Continue TripGuard as principal product architect, Android/backend/AI engineer a
 
 ## DB-B migration fixture candidate — 2026-12-03
 Implemented typed transactional copying of all eight V7 tables, sqlite_sequence preservation, integrity/foreign-key checks, row-by-row verification and reopen verification. Three instrumentation fixtures authored: all eight populated tables, interrupted copy rollback/retry, and refusal of nonempty destination. No real database touched; production cutover still disabled. Source must be quiescent and exclusively owned. Target 401 cumulative after 3 new tests pass; not run. Focused script Validate-V1DbMigration.ps1; preserve prior 398 receipts. Next qualify fixtures then implement background provider, durable cutover and legacy cleanup. No purchase, schema change, CI or main merge.
+
+## DB-B build receipt — 2026-12-03
+Operator receipt aab7931: environment PASS, assembleDebug/assembleDebugAndroidTest/lintDebug PASS (7m09s, 19 executed /61 up-to-date). Main APK install PASS; instrumentation APK install failed: Package Manager broken pipe (32). No migration tests executed; 398 prior cumulative preserved, target 401. Do not rebuild. Recover existing emulator/ADB and reuse APKs; production cutover remains disabled. No source migration changes or wipe.
