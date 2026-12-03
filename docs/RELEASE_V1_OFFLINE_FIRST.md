@@ -51,3 +51,6 @@ c112907 396/396 PASS; profile encryption and completed history controls qualifie
 
 ## Startup recovery / isolated SQLCipher candidate
 Existing acceptance APK startup 5/5 PASS, median 3770ms max 9122ms; no repeat timeout, real-device performance pending. R11: isolated encrypted Room candidate and wrapped passphrase added, 398 cumulative test target NOT RUN. Production database remains unchanged; migration/cutover and native compatibility qualification pending. No release approval.
+
+## DB-A focused receipt and pre-commercial closure
+172d568 SQLCipher fixture 2/2 PASS after ADB recovery; 398 cumulative across receipts, not a consolidated latest run. DB migration/cutover still pending. See docs/PRE_COMMERCIAL_CLOSURE.md for owner-directed no-cost gates and commercial dependency register; docs/CONTINUATION.md for restart-safe handover. No release or purchasing authorization.

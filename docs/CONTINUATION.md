@@ -1,0 +1,24 @@
+# TripGuard — authoritative continuation record
+Updated 2026-12-03. Read remote HEAD first. Sole active branch feat/core-completion; repository https://github.com/ramumutha/tripguard; Windows checkout D:\Projects\tripguard-api; evidence D:\Projects\tripguard-api-evidence.
+## Read order
+1. AGENTS.md
+2. docs/CONTINUATION.md (this file)
+3. docs/PRE_COMMERCIAL_CLOSURE.md
+4. docs/STATUS.md (latest sections)
+5. docs/DEVELOPMENT_ENVIRONMENT.md
+6. docs/V3_TRIP_EXPERIENCE.md
+7. docs/IDENTITY_FLOW.md
+8. docs/RELEASE_V1_OFFLINE_FIRST.md
+9. docs/V1_MANUAL_ACCEPTANCE.md
+Do not substitute chat summaries for source. Historical product reference: https://spenmer.atlassian.net/wiki/spaces/TG/pages/26411009 ; screen inventory https://spenmer.atlassian.net/wiki/spaces/TG/pages/26083329 (availability must be verified if used). No canonical Drive file ID established; do not invent one or duplicate source of truth. Add verified reference links only as needed.
+## Latest evidence
+- Functional source 172d5685da4f1b8ce36308e12ddf9bfcd4975f9f. SQLCipher candidate is isolated; production LocalDatabase.get still opens tripguard-local.db plaintext at app layer.
+- 396 consolidated prior at c112907: 197 domain, 86 instrumentation, 113 prior backend. Latest 172d568 domain up-to-date, debug assemble/lint and test APK compilation PASS, full instrumentation failed to attach (0 tests). ADB recovery focused 2/2 PASS, 2.662s, evidence DB-Candidate-Focused-20261203-111528.log. 398 cumulative, full latest regression pending.
+- Room V7 preserved. No data wipe. Last debug cold launch 22770ms after recovery; acceptance c112907 five launches 3770,8976,9122,3595,2502ms median3770 max9122; earlier timeout not reproduced. No physical performance qualification.
+- Acceptance APK test signed only; release bundle not production signed. 20 manual scenarios 0 formally verified. Live auth not configured.
+## Immediate implementation
+DB-B: implement isolated migration using existing Room V7 source, encrypted destination, all eight table value and count comparison, transaction and integrity checks, reopen validation, interruption/missing-key handling; fixture tests before touching existing records. DB-C: single background initialized provider and durable cutover, no silent plaintext/empty fallback; prevent stale legacy reads, preserve SOS before readiness; verify export/erase and reminder caches. Legacy cleanup only after verified migration, no forensic erase claim. Do not claim conversion until local evidence. Then native ABI/16KB, privacy and performance, acceptance and defect closure.
+## Execution
+Use existing JDK25/Gradle9.7 Java17 target and scripts/Enter-TripGuardEnvironment.ps1; reuse AVD emulator-5554, no wipe. Latest scripts Validate-V1DbCandidate.ps1 and Diagnose-V1Startup.ps1. Prefer consolidated validation after functional batches; avoid repeating already passed checks solely for documentation. Preserve Room schemas; no new branches, CI, main merge, commercial expenditure without approval. Update this record with exact source, receipt counts, blockers, next action and script after each meaningful batch. Do not restart from scratch.
+## Resume prompt
+Continue TripGuard as principal product architect, Android/backend/AI engineer and QA owner. Read AGENTS.md and docs/CONTINUATION.md at current feat/core-completion HEAD and all referenced documents. Complete no-cost gates before any commercial purchase. Implement the next unblocked functional batch directly in GitHub, preserve passing evidence and data, update status and handover, provide one local PowerShell validation when needed. No repeated architecture-only turns; if blocked report exact blocker and safe independent progress. No release claim without evidence.

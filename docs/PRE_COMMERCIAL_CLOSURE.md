@@ -1,0 +1,26 @@
+# Pre-commercial closure gate — owner directive 2026-12-03
+No purchases, paid services, cloud commitments or hardware procurement before owner approval. Complete feasible work on existing infrastructure. No-cost gate is not a claim of production readiness; externally dependent physical/partner/store checks remain separately recorded.
+| ID | Work package | Current evidence / closure |
+|---|---|---|
+| A01 | Trip lifecycle | Implemented; manual acceptance |
+| A02 | Vehicles/inspection | Implemented; manual acceptance |
+| A03 | Local onboarding/profile | Implemented; restart/reset acceptance |
+| A04 | Offline records/evidence | Implemented; airplane-mode acceptance |
+| A05 | SOS/trusted contacts | Implemented; device/dialer acceptance |
+| A06 | Renewal reminders | Implemented; permission/reboot delivery |
+| A07 | Profile encryption/privacy | Prior 396 baseline PASS; export/erase manual acceptance |
+| A08 | SQLCipher engine | Focused 2/2 PASS at 172d568 |
+| A09 | DB migration/cutover | Pending; all-table values, counts, integrity, restart, interruption |
+| A10 | Storage security | Pending; legacy cleanup, reminder cache, failure paths, backup exclusions |
+| A11 | Performance | Partial; cold/warm startup, workspace-ready, memory/query/save measurements |
+| A12 | UX review | Pending; premium trip-first indigo/white, no misleading previews |
+| A13 | Accessibility/responsive | Pending; font scale, contrast, touch, navigation |
+| A14 | Offline/network failure | Pending; no external availability promises |
+| A15 | Existing physical devices | Pending; record unavailable hardware separately, no purchase |
+| A16 | QA regression/E2E | 398 cumulative, latest full run pending; 20 manual cases 0 verified |
+| A17 | Privacy and licenses | Pending; draft notices, data inventory, dependencies, native 16KB |
+| A18 | Release packaging | Prior test-signed acceptance and unsigned AAB; current release build and signing preparation pending |
+## Commercial register (deferred; no approval or price implied)
+Play developer account if not existing; hosted API/database/monitoring; SMS OTP; social provider configuration; live maps/routing/traffic/places; licensed offline map data; qualified OBD hardware if unavailable; AI API/model infrastructure; authorized vehicle registry/document checks; billing; insurance/roadside/commerce partners. Evaluate actual need, free tiers, licensing, usage limits, total cost and acceptance criteria only after no-cost gate. Some services may not cost money. Do not activate deferred UI as working. Production signing can be prepared locally without sharing keys. Public release and expenditure require explicit owner authorization.
+## Exit
+All feasible A01–A18 evidence recorded, defects resolved or explicitly dispositioned, external blockers listed, no fabricated test results. Present remaining commercial options with current verified costs and dependencies only when requested at decision gate. No automatic purchase or publication.
