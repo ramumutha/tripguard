@@ -45,3 +45,6 @@ Export test compilation defect corrected; regression pending (393 target). Trans
 
 ## Acceptance receipt and security candidate — 2026-12-03
 cfea8ea 393/393 PASS, non-debug acceptance build/lint/install/launch PASS, unsigned AAB generated; manual cases not executed. R11 candidate: encrypted local profile migration, explicit completed trip history deletion, asynchronous profile I/O; 396 target, not run. Full database encryption remains open; no automatic expiry. Startup script measures five cold launches; compare real device, no speed claim from emulator. Public release remains blocked pending qualification.
+
+## Security receipt / startup blocker
+c112907 396/396 PASS; profile encryption and completed history controls qualified in debug fixtures. Acceptance build/lint/install and unsigned AAB PASS; launch timeout 39823ms. R8/R9 blocked for latest candidate pending startup diagnostics; no benchmark or real-device performance claim. Use scripts/Diagnose-V1Startup.ps1 without rerunning passed tests. Full DB encryption remains a separate unresolved release gate.
