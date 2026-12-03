@@ -48,3 +48,6 @@ cfea8ea 393/393 PASS, non-debug acceptance build/lint/install/launch PASS, unsig
 
 ## Security receipt / startup blocker
 c112907 396/396 PASS; profile encryption and completed history controls qualified in debug fixtures. Acceptance build/lint/install and unsigned AAB PASS; launch timeout 39823ms. R8/R9 blocked for latest candidate pending startup diagnostics; no benchmark or real-device performance claim. Use scripts/Diagnose-V1Startup.ps1 without rerunning passed tests. Full DB encryption remains a separate unresolved release gate.
+
+## Startup recovery / isolated SQLCipher candidate
+Existing acceptance APK startup 5/5 PASS, median 3770ms max 9122ms; no repeat timeout, real-device performance pending. R11: isolated encrypted Room candidate and wrapped passphrase added, 398 cumulative test target NOT RUN. Production database remains unchanged; migration/cutover and native compatibility qualification pending. No release approval.

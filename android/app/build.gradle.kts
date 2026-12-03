@@ -36,6 +36,7 @@ dependencies {
     implementation(project(":domain"))
     implementation("androidx.room:room-runtime:2.8.4")
     implementation("androidx.room:room-ktx:2.8.4")
+    implementation("net.zetetic:sqlcipher-android:4.15.0")
     ksp("androidx.room:room-compiler:2.8.4")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4")
     implementation(platform("androidx.compose:compose-bom:2025.10.00"))
